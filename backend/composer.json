@@ -1,0 +1,7 @@
+{
+    "name": "onlinepdfplatform/backend",
+    "require": {
+        "setasign/fpdf": "^1.9",
+        "setasign/fpdi": "^2.6"
+    }
+}

@@ -1,0 +1,107 @@
+<?php
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: http://localhost:5173');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Only POST requests are allowed.'
+    ]);
+    exit;
+}
+
+$outputPath = null;
+
+try {
+    if (!isset($_FILES['file'])) {
+        throw new RuntimeException('Please upload one PDF file.');
+    }
+
+    if ($_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('The uploaded PDF could not be processed.');
+    }
+
+    $temporaryFile = $_FILES['file']['tmp_name'];
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+
+    if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'pdf') {
+        throw new RuntimeException('Only PDF files are supported.');
+    }
+
+    if (!is_uploaded_file($temporaryFile)) {
+        throw new RuntimeException('Invalid uploaded file.');
+    }
+
+    $password = (string)($_POST['password'] ?? '');
+
+    if (trim($password) === '') {
+        throw new RuntimeException('Please enter the PDF password.');
+    }
+
+    $ghostscript = 'C:\\Program Files\\gs\\gs10.07.1\\bin\\gswin64c.exe';
+
+    if (!file_exists($ghostscript)) {
+        throw new RuntimeException('Ghostscript was not found.');
+    }
+
+    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+
+    if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
+        throw new RuntimeException('Unable to create the uploads directory.');
+    }
+
+    $outputName =
+        'unlocked_' .
+        date('Ymd_His') . '_' .
+        bin2hex(random_bytes(8)) .
+        '.pdf';
+
+    $outputPath = $uploadsDirectory . '/' . $outputName;
+
+    $command =
+        escapeshellarg($ghostscript) .
+        ' -sDEVICE=pdfwrite' .
+        ' -dCompatibilityLevel=1.4' .
+        ' -dNOPAUSE' .
+        ' -dBATCH' .
+        ' -dSAFER' .
+        ' -sPDFPassword=' . escapeshellarg($password) .
+        ' -sOutputFile=' . escapeshellarg($outputPath) .
+        ' ' . escapeshellarg($temporaryFile);
+
+    exec($command, $commandOutput, $returnCode);
+
+    if ($returnCode !== 0 || !file_exists($outputPath)) {
+        throw new RuntimeException(
+            'Unable to unlock the PDF with the supplied password.'
+        );
+    }
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'PDF unlocked successfully!',
+        'download_url' =>
+            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
+            rawurlencode($outputName),
+        'download_text' => 'Download Unlocked PDF'
+    ]);
+} catch (Throwable $e) {
+    if ($outputPath !== null && file_exists($outputPath)) {
+        @unlink($outputPath);
+    }
+
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+    ]);
+}

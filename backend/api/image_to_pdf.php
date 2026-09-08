@@ -1,0 +1,208 @@
+<?php
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: http://localhost:5173');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Only POST requests are allowed.'
+    ]);
+    exit;
+}
+
+$outputPath = null;
+$temporaryImage = null;
+
+try {
+    $autoload = __DIR__ . '/../vendor/autoload.php';
+
+    if (!file_exists($autoload)) {
+        throw new RuntimeException('Composer autoload.php was not found.');
+    }
+
+    require_once $autoload;
+
+    if (!class_exists('setasign\\Fpdi\\Fpdi')) {
+        throw new RuntimeException('FPDI is not installed.');
+    }
+
+    if (!isset($_FILES['pdf_file']) || !is_array($_FILES['pdf_file']) ||
+        !isset($_FILES['image_file']) || !is_array($_FILES['image_file'])) {
+        throw new RuntimeException('Please upload exactly one PDF and one image.');
+    }
+
+    if (is_array($_FILES['pdf_file']['name'] ?? null) ||
+        is_array($_FILES['image_file']['name'] ?? null)) {
+        throw new RuntimeException('Please upload exactly one PDF and one image.');
+    }
+
+    if ($_FILES['pdf_file']['error'] !== UPLOAD_ERR_OK ||
+        $_FILES['image_file']['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('One of the uploaded files could not be processed.');
+    }
+
+    $pdfTemporaryFile = $_FILES['pdf_file']['tmp_name'];
+    $pdfOriginalName = $_FILES['pdf_file']['name'] ?? 'document.pdf';
+    $temporaryFile = $_FILES['image_file']['tmp_name'];
+    $originalName = $_FILES['image_file']['name'] ?? 'image';
+
+    if (!is_uploaded_file($pdfTemporaryFile) ||
+        !is_uploaded_file($temporaryFile)) {
+        throw new RuntimeException('Invalid uploaded file.');
+    }
+
+    if (strtolower(pathinfo($pdfOriginalName, PATHINFO_EXTENSION)) !== 'pdf') {
+        throw new RuntimeException('The first file must be a PDF.');
+    }
+
+    if (file_get_contents($pdfTemporaryFile, false, null, 0, 5) !== '%PDF-') {
+        throw new RuntimeException('The uploaded PDF is not valid.');
+    }
+
+    if (filesize($temporaryFile) > 10 * 1024 * 1024) {
+        throw new RuntimeException('The image must be 10 MB or smaller.');
+    }
+
+    $imageInfo = getimagesize($temporaryFile);
+
+    if ($imageInfo === false) {
+        throw new RuntimeException('The uploaded file is not a valid image.');
+    }
+
+    $allowedTypes = ['image/jpeg', 'image/png'];
+    $mimeType = $imageInfo['mime'] ?? '';
+    $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+    $allowedExtensions = ['jpg', 'jpeg', 'png'];
+
+    if (!in_array($mimeType, $allowedTypes, true) ||
+        !in_array($extension, $allowedExtensions, true)) {
+        throw new RuntimeException('Only JPG, JPEG, and PNG images are supported.');
+    }
+
+    $width = (int)$imageInfo[0];
+    $height = (int)$imageInfo[1];
+
+    if ($width < 1 || $height < 1 || $width > 10000 || $height > 10000) {
+        throw new RuntimeException('The image dimensions are not supported.');
+    }
+
+    if ($width * $height > 50000000) {
+        throw new RuntimeException('The image contains too many pixels.');
+    }
+
+    if (!function_exists('imagecreatefrompng') ||
+        !function_exists('imagecreatetruecolor')) {
+        throw new RuntimeException('The PHP GD extension is required for image processing.');
+    }
+
+    $imagePath = $temporaryFile;
+
+    if ($mimeType === 'image/png') {
+        $sourceImage = imagecreatefrompng($temporaryFile);
+
+        if ($sourceImage === false) {
+            throw new RuntimeException('The PNG image could not be decoded.');
+        }
+
+        $flattenedImage = imagecreatetruecolor($width, $height);
+        $white = imagecolorallocate($flattenedImage, 255, 255, 255);
+        imagefill($flattenedImage, 0, 0, $white);
+        imagecopy($flattenedImage, $sourceImage, 0, 0, 0, 0, $width, $height);
+        imagedestroy($sourceImage);
+
+        $temporaryImage = sys_get_temp_dir() . DIRECTORY_SEPARATOR .
+            'image_to_pdf_' . bin2hex(random_bytes(8)) . '.jpg';
+
+        if (!imagejpeg($flattenedImage, $temporaryImage, 92)) {
+            imagedestroy($flattenedImage);
+            throw new RuntimeException('The PNG image could not be prepared.');
+        }
+
+        imagedestroy($flattenedImage);
+        $imagePath = $temporaryImage;
+    } else {
+        $temporaryImage = sys_get_temp_dir() . DIRECTORY_SEPARATOR .
+            'image_to_pdf_' . bin2hex(random_bytes(8)) . '.jpg';
+
+        if (!copy($temporaryFile, $temporaryImage)) {
+            throw new RuntimeException('The JPEG image could not be prepared.');
+        }
+
+        $imagePath = $temporaryImage;
+    }
+
+    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+
+    if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
+        throw new RuntimeException('Unable to create the uploads directory.');
+    }
+
+    $outputName =
+        'image_to_pdf_' .
+        date('Ymd_His') . '_' .
+        bin2hex(random_bytes(8)) .
+        '.pdf';
+
+    $outputPath = $uploadsDirectory . '/' . $outputName;
+
+    $pdf = new \setasign\Fpdi\Fpdi();
+    $totalPages = $pdf->setSourceFile($pdfTemporaryFile);
+
+    for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
+        $templateId = $pdf->importPage($pageNumber);
+        $size = $pdf->getTemplateSize($templateId);
+        $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
+        $pdf->useTemplate($templateId);
+    }
+
+    $pageWidth = 210;
+    $pageHeight = 297;
+    $margin = 10;
+    $availableWidth = $pageWidth - ($margin * 2);
+    $availableHeight = $pageHeight - ($margin * 2);
+    $scale = min($availableWidth / $width, $availableHeight / $height);
+    $displayWidth = $width * $scale;
+    $displayHeight = $height * $scale;
+    $x = ($pageWidth - $displayWidth) / 2;
+    $y = ($pageHeight - $displayHeight) / 2;
+
+    $pdf->AddPage('P', [$pageWidth, $pageHeight]);
+    $pdf->Image($imagePath, $x, $y, $displayWidth, $displayHeight);
+    $pdf->Output('F', $outputPath);
+
+    if (!file_exists($outputPath)) {
+        throw new RuntimeException('The image PDF could not be created.');
+    }
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'Image added to PDF successfully!',
+        'download_url' =>
+            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
+            rawurlencode($outputName),
+        'download_text' => 'Download PDF with Image'
+    ]);
+} catch (Throwable $e) {
+    if ($outputPath !== null && file_exists($outputPath)) {
+        @unlink($outputPath);
+    }
+
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+    ]);
+} finally {
+    if ($temporaryImage !== null && file_exists($temporaryImage)) {
+        @unlink($temporaryImage);
+    }
+}
