@@ -57,7 +57,7 @@ try {
     }
     
     // Check if user exists
-    $stmt = $pdo->prepare("SELECT id, name, email FROM users WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT id, name, email, role, is_active FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
     $userExists = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$userExists) {
@@ -66,6 +66,8 @@ try {
     
     $old_name = $userExists['name'];
     $old_email = $userExists['email'];
+    $old_role = $userExists['role'];
+    $old_is_active = (int)$userExists['is_active'];
     
     // Check email uniqueness
     $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
@@ -90,6 +92,37 @@ try {
             $auditStmt->execute([$admin['id'], $user_id, $details]);
         } catch (Exception $e) {
             error_log("Failed to insert audit log for name change: " . $e->getMessage());
+            $audit_warning = "User updated successfully, but failed to write audit log.";
+        }
+    }
+    
+    if ($old_role !== $role) {
+        try {
+            $details = json_encode([
+                "old_role" => $old_role,
+                "new_role" => $role
+            ]);
+            $auditStmt = $pdo->prepare("INSERT INTO admin_audit_logs (admin_id, action, target_user_id, details) VALUES (?, 'role_change', ?, ?)");
+            $auditStmt->execute([$admin['id'], $user_id, $details]);
+        } catch (Exception $e) {
+            error_log("Failed to insert audit log for role change: " . $e->getMessage());
+            $audit_warning = "User updated successfully, but failed to write audit log.";
+        }
+    }
+    
+    if ($old_is_active !== $is_active) {
+        try {
+            $action = $is_active ? 'enable_user' : 'disable_user';
+            $old_status_str = $old_is_active ? 'active' : 'disabled';
+            $new_status_str = $is_active ? 'active' : 'disabled';
+            $details = json_encode([
+                "old_status" => $old_status_str,
+                "new_status" => $new_status_str
+            ]);
+            $auditStmt = $pdo->prepare("INSERT INTO admin_audit_logs (admin_id, action, target_user_id, details) VALUES (?, ?, ?, ?)");
+            $auditStmt->execute([$admin['id'], $action, $user_id, $details]);
+        } catch (Exception $e) {
+            error_log("Failed to insert audit log for status change: " . $e->getMessage());
             $audit_warning = "User updated successfully, but failed to write audit log.";
         }
     }
