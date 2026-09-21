@@ -1,14 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -18,6 +14,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ]);
     exit;
 }
+
+$user = requireUser($pdo);
+
+$jobId = null;
+try {
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-image', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+} catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
+    exit;
+}
+
+
 
 $temporaryInput = null;
 $renderedFiles = [];
@@ -162,13 +176,39 @@ try {
         throw new RuntimeException('The ZIP file could not be created.');
     }
 
+        $baseNameOriginal = pathinfo($originalName, PATHINFO_FILENAME);
+    foreach ($renderedFiles as $index => $renderedFile) {
+        $pageNumber = $index + 1;
+        $pageOriginalName = $baseNameOriginal . '_page_' . $pageNumber . '.png';
+        $fileNameOnly = basename($renderedFile);
+        
+        try {
+            $fileId = registerProcessedFile($pdo, $user['id'], $pageOriginalName, $fileNameOnly, $renderedFile, 'image/png');
+            if ($jobId) {
+                associateJobFile($pdo, $jobId, $fileId, 'output');
+            }
+        } catch (Throwable $dbErr) {
+            // Silently ignore DB errors
+        }
+    }
+    
+    $isSuccess = true;
+
+    if ($jobId) {
+        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($zipName);
+        updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+    }
+
     echo json_encode([
         'success' => true,
         'message' => "Converted {$totalPages} PDF page(s) to PNG images.",
-        'download_url' => 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($zipName),
+        'download_url' => $downloadUrl,
         'download_text' => 'Download PNG Images'
     ]);
 } catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
     if ($zip instanceof ZipArchive) {
         $zip->close();
     }
@@ -187,7 +227,7 @@ try {
         @unlink($temporaryInput);
     }
 
-    foreach ($renderedFiles as $renderedFile) {
+    if (empty($isSuccess)) { foreach ($renderedFiles as $renderedFile) {
         if (file_exists($renderedFile)) {
             @unlink($renderedFile);
         }
@@ -200,4 +240,6 @@ try {
             }
         }
     }
+    }
 }
+

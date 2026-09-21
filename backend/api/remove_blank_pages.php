@@ -1,14 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -19,11 +15,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+$user = requireUser($pdo);
+$jobId = null;
+
 $temporaryInput = null;
 $outputPath = null;
 $renderedFiles = [];
 
 try {
+    $jobId = createProcessingJob($pdo, $user['id'], 'remove-blank-pages', 'Remove Blank Pages');
+
     $autoload = __DIR__ . '/../vendor/autoload.php';
 
     if (!file_exists($autoload)) {
@@ -164,6 +165,10 @@ try {
     $remainingPages = $totalPages - $removedCount;
 
     if ($removedCount === 0) {
+        if ($jobId) {
+            updateJobStatus($pdo, $jobId, 'completed');
+        }
+
         echo json_encode([
             'success' => true,
             'message' => 'No visually blank pages were found. No replacement PDF was created.',
@@ -201,6 +206,21 @@ try {
     if (!file_exists($outputPath) || filesize($outputPath) === 0) {
         throw new RuntimeException('The output PDF could not be created.');
     }
+    $fileNameOnly = basename($outputPath);
+    $baseNameOriginal = pathinfo($originalName, PATHINFO_FILENAME);
+    $pdfOriginalName = $baseNameOriginal . '_no_blank.pdf';
+
+    try {
+        $fileId = registerProcessedFile($pdo, $user['id'], $pdfOriginalName, $fileNameOnly, $outputPath, 'application/pdf');
+        if ($jobId) {
+            associateJobFile($pdo, $jobId, $fileId, 'output');
+        }
+    } catch (Throwable $dbErr) {}
+
+    if ($jobId) {
+        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+    }
 
     echo json_encode([
         'success' => true,
@@ -213,6 +233,10 @@ try {
         'remaining_pages' => $remainingPages
     ]);
 } catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed', $e->getMessage());
+    }
+
     if ($outputPath !== null && file_exists($outputPath)) {
         @unlink($outputPath);
     }

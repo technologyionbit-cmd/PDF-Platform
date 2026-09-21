@@ -1,8 +1,17 @@
 <?php
 
-header("Content-Type: application/json");
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: http://localhost:5173');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+    http_response_code(405);
     echo json_encode([
         "success" => false,
         "message" => "Only POST requests are allowed."
@@ -10,7 +19,22 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
+
+$user = validateSession($pdo);
+if (!$user) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+$jobId = null;
+
 try {
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'compress-pdf', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
 
     if (!isset($_FILES["file"])) {
         throw new Exception("No PDF file was uploaded.");
@@ -81,15 +105,29 @@ try {
         );
     }
 
+    $fileId = registerProcessedFile($pdo, $user['id'], "compressed_" . $originalName, $fileName, $outputFile, "application/pdf");
+    
+    if ($fileId && $jobId) {
+        associateJobFile($pdo, $jobId, $fileId, 'output');
+    }
+
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'completed');
+    }
+
     echo json_encode([
         "success" => true,
         "message" => "PDF compressed successfully!",
         "download_url" =>
-            "http://localhost/OnlinePDFPlatform/backend/uploads/" .
-            $fileName
+            "http://localhost/OnlinePDFPlatform/backend/api/download.php?file=" .
+            rawurlencode($fileName),
+        "file_id" => $fileId
     ]);
 
 } catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed', $e->getMessage());
+    }
 
     http_response_code(500);
 

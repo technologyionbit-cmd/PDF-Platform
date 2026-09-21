@@ -1,9 +1,9 @@
 <?php
-
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type");
+ini_set('display_errors', 0);
+require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/auth_middleware.php";
+require_once __DIR__ . "/processing_helper.php";
+setCorsHeaders();
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     echo json_encode([
@@ -12,6 +12,8 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     ]);
     exit;
 }
+
+$user = requireUser($pdo);
 
 if (!isset($_FILES["files"])) {
     echo json_encode([
@@ -29,6 +31,25 @@ if (!is_dir($uploadDir)) {
 
 $files = $_FILES["files"];
 
+$jobId = null;
+try {
+    $firstOriginalName = is_array($files["name"]) && count($files["name"]) > 0 ? $files["name"][0] : 'images.pdf';
+    $pdfOriginalName = preg_replace('/\.(jpg|jpeg|png)$/i', '.pdf', $firstOriginalName);
+    if (!preg_match('/\.pdf$/i', $pdfOriginalName)) {
+        $pdfOriginalName .= '.pdf';
+    }
+    
+    $jobId = createProcessingJob($pdo, $user['id'], 'image-to-pdf', $pdfOriginalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+} catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
+    exit;
+}
+
 $allowedTypes = [
     "image/jpeg",
     "image/jpg",
@@ -42,6 +63,7 @@ $count = is_array($files["name"])
     : 0;
 
 if ($count === 0) {
+    if ($jobId) updateJobStatus($pdo, $jobId, 'failed');
     echo json_encode([
         "success" => false,
         "message" => "Please select at least one image."
@@ -52,6 +74,7 @@ if ($count === 0) {
 for ($i = 0; $i < $count; $i++) {
 
     if ($files["error"][$i] !== UPLOAD_ERR_OK) {
+        if ($jobId) updateJobStatus($pdo, $jobId, 'failed');
         echo json_encode([
             "success" => false,
             "message" => "Failed to upload one of the images."
@@ -64,6 +87,7 @@ for ($i = 0; $i < $count; $i++) {
     $imageInfo = getimagesize($tmpName);
 
     if ($imageInfo === false) {
+        if ($jobId) updateJobStatus($pdo, $jobId, 'failed');
         echo json_encode([
             "success" => false,
             "message" => "One of the uploaded files is not a valid image."
@@ -74,6 +98,7 @@ for ($i = 0; $i < $count; $i++) {
     $mimeType = $imageInfo["mime"];
 
     if (!in_array($mimeType, $allowedTypes, true)) {
+        if ($jobId) updateJobStatus($pdo, $jobId, 'failed');
         echo json_encode([
             "success" => false,
             "message" => "Only JPG and PNG images are supported."
@@ -96,6 +121,7 @@ for ($i = 0; $i < $count; $i++) {
     $destination = $uploadDir . $safeName;
 
     if (!move_uploaded_file($tmpName, $destination)) {
+        if ($jobId) updateJobStatus($pdo, $jobId, 'failed');
         echo json_encode([
             "success" => false,
             "message" => "Failed to save uploaded image."
@@ -113,7 +139,7 @@ for ($i = 0; $i < $count; $i++) {
 |--------------------------------------------------------------------------
 */
 
-require_once __DIR__ . "/../../vendor/autoload.php";
+require_once __DIR__ . "/../vendor/autoload.php";
 
 use setasign\Fpdi\Fpdi;
 
@@ -190,6 +216,32 @@ $pdf->Output(
     $outputPath
 );
 
+if (!file_exists($outputPath)) {
+    if ($jobId) updateJobStatus($pdo, $jobId, 'failed');
+    echo json_encode([
+        "success" => false,
+        "message" => "Failed to create PDF file."
+    ]);
+    exit;
+}
+
+try {
+    $fileId = registerProcessedFile(
+        $pdo,
+        $user['id'],
+        $pdfOriginalName,
+        $outputName,
+        $outputPath,
+        'application/pdf'
+    );
+
+    if ($fileId && $jobId) {
+        associateJobFile($pdo, $jobId, $fileId, 'output');
+    }
+} catch (Throwable $dbErr) {
+    // Ignore DB registration errors
+}
+
 
 /*
 |--------------------------------------------------------------------------
@@ -213,6 +265,10 @@ foreach ($uploadedFiles as $imagePath) {
 $downloadUrl =
     "http://localhost/OnlinePDFPlatform/backend/uploads/" .
     $outputName;
+
+if ($jobId) {
+    updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+}
 
 echo json_encode([
     "success" => true,

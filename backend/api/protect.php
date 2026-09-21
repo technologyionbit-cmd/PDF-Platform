@@ -1,9 +1,13 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: http://localhost:5173');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -16,6 +20,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         'success' => false,
         'message' => 'Only POST requests are allowed.'
     ]);
+    exit;
+}
+
+$user = validateSession($pdo);
+if (!$user) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+$jobId = null;
+try {
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'protect-pdf', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
     exit;
 }
 
@@ -84,6 +106,30 @@ try {
     if ($returnCode !== 0 || !file_exists($outputPath)) {
         throw new RuntimeException('Ghostscript failed to protect the PDF.');
     }
+    
+    $pdfOriginalName = preg_replace('/\.pdf$/i', '_protected.pdf', $originalName);
+
+    try {
+        $fileId = registerProcessedFile(
+            $pdo,
+            $user['id'],
+            $pdfOriginalName,
+            $outputName,
+            $outputPath,
+            'application/pdf'
+        );
+
+        if ($fileId && $jobId) {
+            associateJobFile($pdo, $jobId, $fileId, 'output');
+        }
+    } catch (Throwable $dbErr) {
+        // Ignore DB registration errors
+    }
+
+    if ($jobId) {
+        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+    }
 
     echo json_encode([
         'success' => true,
@@ -96,6 +142,10 @@ try {
 } catch (Throwable $e) {
     if ($outputPath !== null && file_exists($outputPath)) {
         @unlink($outputPath);
+    }
+    
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
     }
 
     http_response_code(400);

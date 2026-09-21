@@ -1,0 +1,183 @@
+<?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
+
+setCorsHeaders();
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Only POST requests are allowed.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$user = validateSession($pdo);
+if (!$user) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+try {
+    $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-word', 'PDF to Word');
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
+    exit;
+}
+
+$temporaryInput = null;
+$outputPath = null;
+
+try {
+    $secret = getenv('CONVERT_API_SECRET');
+    if (!$secret || trim($secret) === '') {
+        throw new RuntimeException('Conversion service is not configured.');
+    }
+
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('Server conversion support is unavailable.');
+    }
+
+    if (!isset($_FILES['file']) || is_array($_FILES['file']['name'])) {
+        throw new RuntimeException('Please upload exactly one PDF file.');
+    }
+
+    $uploadedFile = $_FILES['file'];
+
+    if ($uploadedFile['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('The uploaded PDF file could not be processed.');
+    }
+
+    if (!is_uploaded_file($uploadedFile['tmp_name'])) {
+        throw new RuntimeException('Invalid uploaded file.');
+    }
+
+    $originalName = $uploadedFile['name'] ?? 'document.pdf';
+
+    if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'pdf') {
+        throw new RuntimeException('Only PDF .pdf files are supported.');
+    }
+
+    if (filesize($uploadedFile['tmp_name']) > 25 * 1024 * 1024) {
+        throw new RuntimeException('The PDF file must not exceed 25 MB.');
+    }
+
+    $signature = file_get_contents($uploadedFile['tmp_name'], false, null, 0, 5);
+
+    if ($signature !== "%PDF-") {
+        throw new RuntimeException('The uploaded file is not a valid PDF document.');
+    }
+
+    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+
+    if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
+        throw new RuntimeException('Unable to create the uploads directory.');
+    }
+
+    $token = bin2hex(random_bytes(12));
+    $temporaryInput = $uploadsDirectory . '/pdf_to_word_input_' . $token . '.pdf';
+
+    if (!move_uploaded_file($uploadedFile['tmp_name'], $temporaryInput)) {
+        throw new RuntimeException('Unable to store the uploaded PDF file.');
+    }
+
+    $curl = curl_init('https://v2.convertapi.com/convert/pdf/to/docx');
+    curl_setopt_array($curl, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . trim($secret)
+        ],
+        CURLOPT_POSTFIELDS => [
+            'File' => new CURLFile(
+                $temporaryInput,
+                'application/pdf',
+                'document.pdf'
+            )
+        ],
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_TIMEOUT => 180,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2
+    ]);
+
+    $response = curl_exec($curl);
+    $curlError = curl_error($curl);
+    $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    curl_close($curl);
+
+    if ($response === false || $curlError !== '') {
+        throw new RuntimeException('Unable to contact the conversion service.');
+    }
+
+    $data = json_decode($response, true);
+
+    if ($statusCode < 200 || $statusCode >= 300 || !is_array($data) || empty($data['Files'][0]['FileData'])) {
+        throw new RuntimeException('The PDF file could not be converted to Word.');
+    }
+
+    $docxData = base64_decode($data['Files'][0]['FileData'], true);
+
+    if ($docxData === false || substr($docxData, 0, 4) !== "PK\x03\x04") {
+        throw new RuntimeException('The conversion service returned an invalid Word document.');
+    }
+
+    $outputName = 'pdf_to_word_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.docx';
+    $outputPath = $uploadsDirectory . '/' . $outputName;
+
+    if (file_put_contents($outputPath, $docxData) === false || filesize($outputPath) === 0) {
+        throw new RuntimeException('Unable to save the converted Word document.');
+    }
+
+    $fileId = registerProcessedFile(
+        $pdo,
+        $user['id'],
+        $originalName,
+        $outputName,
+        $outputPath,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+
+    if ($fileId && $jobId) {
+        associateJobFile($pdo, $jobId, $fileId, 'output');
+    }
+
+    if ($jobId) {
+        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+    }
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'PDF converted to Word successfully.',
+        'download_url' => 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName),
+        'download_text' => 'Download Word Document'
+    ], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    if ($outputPath !== null && file_exists($outputPath)) {
+        @unlink($outputPath);
+    }
+
+    $errorMsg = $e instanceof RuntimeException ? $e->getMessage() : 'Unable to convert the PDF file.';
+
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed', $errorMsg);
+    }
+
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => $errorMsg
+    ], JSON_UNESCAPED_UNICODE);
+} finally {
+    if ($temporaryInput !== null && file_exists($temporaryInput)) {
+        @unlink($temporaryInput);
+    }
+}

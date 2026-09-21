@@ -1,9 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type");
+setCorsHeaders();
 
 function respond($success, $message, $downloadUrl = null, $statusCode = 200)
 {
@@ -27,6 +28,14 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $outputFile = null;
+$jobId = null;
+
+$user = requireUser($pdo);
+try {
+    $jobId = createProcessingJob($pdo, $user['id'], 'merge-pdf', 'Merge PDF Files');
+} catch (Throwable $e) {
+    // Continue even if history tracking fails
+}
 
 try {
     if (!isset($_FILES["files"]) || !is_array($_FILES["files"]["name"])) {
@@ -91,14 +100,29 @@ try {
         throw new RuntimeException("Merged PDF could not be created.");
     }
 
+    if ($user) {
+        $fileId = registerProcessedFile($pdo, $user['id'], $fileName, $fileName, $outputFile, "application/pdf");
+        if ($fileId && $jobId) {
+            associateJobFile($pdo, $jobId, $fileId, 'output');
+        }
+    }
+
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'completed');
+    }
+
     respond(
         true,
         "PDF files merged successfully!",
-        "http://localhost/OnlinePDFPlatform/backend/uploads/" . $fileName
+        "http://localhost/OnlinePDFPlatform/backend/api/download.php?file=" . urlencode($fileName)
     );
 } catch (Throwable $exception) {
     if ($outputFile !== null && is_file($outputFile)) {
-        unlink($outputFile);
+        @unlink($outputFile);
+    }
+
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed', $exception->getMessage());
     }
 
     respond(false, $exception->getMessage(), null, 500);

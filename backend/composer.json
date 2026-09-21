@@ -2,6 +2,8 @@
     "name": "onlinepdfplatform/backend",
     "require": {
         "setasign/fpdf": "^1.9",
-        "setasign/fpdi": "^2.6"
+        "setasign/fpdi": "^2.6",
+        "phpoffice/phppresentation": "1.2.0",
+        "phpmailer/phpmailer": "^7.1"
     }
 }

@@ -1,14 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -18,6 +14,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ]);
     exit;
 }
+
+$user = requireUser($pdo);
+
+$jobId = null;
+try {
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'crop', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+} catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
+    exit;
+}
+
+
 
 $outputPath = null;
 
@@ -131,8 +145,11 @@ try {
         throw new RuntimeException('The cropped PDF could not be created.');
     }
 
+        if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'completed');
+    }
+
     echo json_encode([
-        'success' => true,
         'message' => 'PDF cropped successfully!',
         'download_url' =>
             'http://localhost/OnlinePDFPlatform/backend/uploads/' .
@@ -140,6 +157,9 @@ try {
         'download_text' => 'Download Cropped PDF'
     ]);
 } catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
     if ($outputPath !== null && file_exists($outputPath)) {
         @unlink($outputPath);
     }

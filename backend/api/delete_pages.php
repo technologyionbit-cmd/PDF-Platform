@@ -3,7 +3,7 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: http://localhost:5173');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -18,6 +18,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ]);
     exit;
 }
+
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
+
+$user = validateSession($pdo);
+if (!$user) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+$jobId = null;
+
 
 try {
 
@@ -70,6 +84,9 @@ try {
     }
 
     $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'delete-pages', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+
 
     $extension = strtolower(
         pathinfo($originalName, PATHINFO_EXTENSION)
@@ -332,6 +349,29 @@ try {
     }
 
     // =====================================================
+    // REGISTER FILE
+    // =====================================================
+
+    $pdfOriginalName = preg_replace('/\.pdf$/i', '_deleted_pages.pdf', $originalName);
+
+    try {
+        $fileId = registerProcessedFile(
+            $pdo,
+            $user['id'],
+            $pdfOriginalName,
+            $outputName,
+            $outputPath,
+            'application/pdf'
+        );
+
+        if ($fileId && $jobId) {
+            associateJobFile($pdo, $jobId, $fileId, 'output');
+        }
+    } catch (Throwable $dbErr) {
+        // Ignore DB registration errors
+    }
+
+    // =====================================================
     // DOWNLOAD URL
     // =====================================================
 
@@ -343,6 +383,8 @@ try {
     // SUCCESS RESPONSE
     // =====================================================
 
+    
+    if ($jobId) { updateJobStatus($pdo, $jobId, 'completed'); }
     echo json_encode([
         'success' => true,
         'message' =>
@@ -363,6 +405,7 @@ try {
 
 } catch (Throwable $e) {
 
+    if ($jobId) { updateJobStatus($pdo, $jobId, 'failed'); }
     http_response_code(400);
 
     echo json_encode([

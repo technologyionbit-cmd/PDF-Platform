@@ -19,3 +19,5 @@ Thumbs.db
 backend/vendor/
 
 backend/config/database.php
+
+backend/firebase_service/firebase_credentials.json

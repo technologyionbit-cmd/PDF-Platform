@@ -1,9 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type");
+setCorsHeaders();
 
 function respond($success, $message, $downloadUrl = null, $statusCode = 200)
 {
@@ -26,9 +27,13 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     respond(false, "Only POST requests are allowed.", null, 405);
 }
 
+$user = requireUser($pdo);
+
 $outputFile = null;
+$jobId = null;
 
 try {
+    $jobId = createProcessingJob($pdo, $user['id'], 'split-pdf', 'Split PDF');
     if (!isset($_FILES["file"]) || !is_array($_FILES["file"])) {
         respond(false, "Please upload one PDF file.", null, 400);
     }
@@ -108,6 +113,18 @@ try {
         throw new RuntimeException("Split PDF could not be created.");
     }
 
+    if ($user) {
+        $fileId = registerProcessedFile($pdo, $user['id'], $fileName, $fileName, $outputFile, "application/pdf");
+        if ($fileId && $jobId) {
+            associateJobFile($pdo, $jobId, $fileId, 'output');
+        }
+    }
+
+    if ($jobId) {
+        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($fileName);
+        updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+    }
+
     respond(
         true,
         "PDF split successfully!",
@@ -116,6 +133,10 @@ try {
 } catch (Throwable $exception) {
     if ($outputFile !== null && is_file($outputFile)) {
         unlink($outputFile);
+    }
+
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed', $exception->getMessage());
     }
 
     respond(false, $exception->getMessage(), null, 500);

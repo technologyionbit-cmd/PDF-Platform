@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import * as pdfjsLib from "pdfjs-dist";
-import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import PdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
 import * as fabric from "fabric";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfjsWorker();
 
 const PdfEditor = ({ file, onCancel }) => {
   const [pdfDoc, setPdfDoc] = useState(null);
@@ -45,6 +45,7 @@ const PdfEditor = ({ file, onCancel }) => {
   // Store canvas JSON data per page
   const pageDataRef = useRef({});
   const fileReaderCache = useRef(null);
+  
 
   useEffect(() => {
     if (file) {
@@ -86,8 +87,8 @@ const PdfEditor = ({ file, onCancel }) => {
       setProcessing(false);
       setMessage("");
     } catch (err) {
-      console.error(err);
-      setError("Failed to load PDF.");
+      console.error("PDF Load Error:", err);
+      setError(`Failed to load PDF: ${err.message || err.name}`);
       setProcessing(false);
     }
   };
@@ -115,6 +116,7 @@ const PdfEditor = ({ file, onCancel }) => {
       renderTaskRef.current = page.render(renderContext);
       await renderTaskRef.current.promise;
       renderTaskRef.current = null;
+
 
       initFabricCanvas(viewport.width, viewport.height, pageNum);
     } catch (err) {
@@ -159,19 +161,20 @@ const PdfEditor = ({ file, onCancel }) => {
     if (pageDataRef.current[pageNum]) {
       canvas.loadFromJSON(pageDataRef.current[pageNum]).then(() => {
         canvas.renderAll();
-        updateDrawingMode(canvas, activeModeRef.current);
+        updateDrawingMode(canvas, activeModeRef.current, pageNum);
       }).catch(err => {
         console.error("Failed to load canvas state:", err);
-        updateDrawingMode(canvas, activeModeRef.current);
+        updateDrawingMode(canvas, activeModeRef.current, pageNum);
       });
     } else {
-      updateDrawingMode(canvas, activeModeRef.current);
+      updateDrawingMode(canvas, activeModeRef.current, pageNum);
     }
   };
 
-  const updateDrawingMode = (canvas, mode) => {
+  const updateDrawingMode = (canvas, mode, pageNum = currentPage) => {
     if (!canvas) return;
     
+
     canvas.isDrawingMode = (mode === "draw");
     
     if (canvas.isDrawingMode) {
@@ -186,8 +189,8 @@ const PdfEditor = ({ file, onCancel }) => {
       canvas.selection = true;
       canvas.defaultCursor = "default";
       canvas.getObjects().forEach(obj => {
-        obj.set("selectable", true);
-        obj.set("evented", true);
+          obj.set("selectable", true);
+          obj.set("evented", true);
       });
     } else if (mode === "text") {
       canvas.selection = false;
@@ -210,8 +213,8 @@ const PdfEditor = ({ file, onCancel }) => {
   };
 
   useEffect(() => {
-    updateDrawingMode(fabricCanvasRef.current, activeMode);
-  }, [activeMode, strokeColor, strokeWidth]);
+    updateDrawingMode(fabricCanvasRef.current, activeMode, currentPage);
+  }, [activeMode, strokeColor, strokeWidth, currentPage]);
 
   useEffect(() => {
     if (fabricCanvasRef.current) {
@@ -362,7 +365,7 @@ const PdfEditor = ({ file, onCancel }) => {
     if (newPage > 0 && newPage <= totalPages) {
       // ONLY save if we actually have a canvas instance
       if (fabricCanvasRef.current) {
-        pageDataRef.current[currentPage] = fabricCanvasRef.current.toJSON();
+        pageDataRef.current[currentPage] = fabricCanvasRef.current.toJSON(['isEditedText', 'originalTextBounds', 'coverColor', 'isTextOverlay','isEditCover', 'pdfItem']);
       }
       setCurrentPage(newPage);
       await renderPage(pdfDoc, newPage);
@@ -385,7 +388,7 @@ const PdfEditor = ({ file, onCancel }) => {
       
       // Save current page state robustly before export
       if (fabricCanvasRef.current) {
-        pageDataRef.current[currentPage] = fabricCanvasRef.current.toJSON();
+        pageDataRef.current[currentPage] = fabricCanvasRef.current.toJSON(['isEditedText', 'originalTextBounds', 'coverColor', 'isTextOverlay', 'pdfItem']);
       }
 
       const pdfBytes = fileReaderCache.current;
@@ -418,12 +421,15 @@ const PdfEditor = ({ file, onCancel }) => {
           const scaledViewport = await pdfDoc.getPage(pageNum).then(p => p.getViewport({ scale: scale }));
           const fabricToPdfScale = viewport1.width / scaledViewport.width; 
 
-          // 1. Separate paths from vector objects
-          const vectorObjects = pageData.objects.filter(obj => {
-            const t = String(obj.type || "").toLowerCase();
-            return t !== "path"; // We will rasterize paths
-          });
-          
+         const vectorObjects = pageData.objects.filter(obj => {
+  const t = String(obj.type || "").toLowerCase();
+
+  return (
+    t !== "path" &&
+    !obj.isTextOverlay &&
+    !obj.isEditCover
+  );
+});
           const pathObjects = pageData.objects.filter(obj => {
             const t = String(obj.type || "").toLowerCase();
             return t === "path";
@@ -454,6 +460,30 @@ const PdfEditor = ({ file, onCancel }) => {
             const objType = String(obj.type || "").toLowerCase();
 
             if (objType === "i-text" || objType === "text" || objType === "itext" || objType === "textbox") {
+              if (obj.isEditedText) {
+                 const bounds = obj.originalTextBounds;
+                 if (bounds) {
+                    const bX = bounds.left * fabricToPdfScale;
+                    const bHeight = bounds.height * fabricToPdfScale;
+                    const bY = pdfHeight - (bounds.top * fabricToPdfScale) - bHeight;
+                    const bWidth = bounds.width * fabricToPdfScale;
+                    
+                    const cRgb = obj.coverColor ? (obj.coverColor.startsWith("rgb") ? 
+                        (function() {
+                           const m = obj.coverColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+                           return m ? { r: parseInt(m[1])/255, g: parseInt(m[2])/255, b: parseInt(m[3])/255 } : { r:1, g:1, b:1 };
+                        })() : hexToRgb(obj.coverColor)) : {r:1, g:1, b:1};
+                        
+                    page.drawRectangle({
+                       x: bX,
+                       y: bY,
+                       width: bWidth,
+                       height: bHeight,
+                       color: rgb(cRgb.r, cRgb.g, cRgb.b)
+                    });
+                 }
+              }
+
               const rgbColor = hexToRgb(obj.fill);
               const isArabicChar = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
               
@@ -630,7 +660,37 @@ const PdfEditor = ({ file, onCancel }) => {
       const url = URL.createObjectURL(blob);
       
       setDownloadUrl(url);
-      setMessage("PDF exported successfully!");
+      setMessage("PDF exported successfully! Syncing with My Files...");
+
+      // Sync with backend
+      const token = localStorage.getItem("auth_token");
+      if (token) {
+        const formData = new FormData();
+        formData.append("file", blob, "edited_document.pdf");
+
+        try {
+          const response = await fetch("http://localhost/OnlinePDFPlatform/backend/api/save_edited_pdf.php", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${token}`
+            },
+            body: formData
+          });
+          
+          const data = await response.json();
+          if (data.success) {
+            setMessage("Edited PDF saved to My Files successfully!");
+          } else {
+            setError(`Exported locally, but failed to save to My Files: ${data.message}`);
+          }
+        } catch (uploadErr) {
+          console.error("Upload error:", uploadErr);
+          setError("Exported locally, but failed to sync with My Files due to network error.");
+        }
+      } else {
+        setMessage("PDF exported successfully!"); // Fallback if no token (guest user)
+      }
+
     } catch (err) {
       console.error(err);
       setError(`Failed to export PDF: ${err.message}`);

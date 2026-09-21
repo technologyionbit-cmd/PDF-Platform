@@ -1,6 +1,66 @@
 import { useEffect, useRef, useState } from "react";
 import PdfEditor from "./components/PdfEditor";
+import EditPdfText from "./components/EditPdfText";
+import Login from "./components/Login";
+import Dashboard from "./components/Dashboard";
 import "./App.css";
+import "./dashboard.css";
+
+
+export const handleSecureDownload = async (url, filename = 'download.pdf') => {
+  try {
+    const token = localStorage.getItem("auth_token");
+    
+    // Intercept legacy direct uploads URLs to fix 403 Forbidden and CORS fetch errors
+    let finalUrl = url;
+    if (finalUrl && finalUrl.includes('/backend/uploads/')) {
+      const parts = finalUrl.split('/backend/uploads/');
+      const storedFilename = parts[1];
+      finalUrl = parts[0] + '/backend/api/download.php?file=' + storedFilename;
+    }
+
+    const response = await fetch(finalUrl, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Download failed");
+    }
+    
+    // try to get filename from Content-Disposition if possible
+    let finalFilename = filename;
+    const disposition = response.headers.get('Content-Disposition');
+    if (disposition && disposition.indexOf('attachment') !== -1) {
+      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+      const matches = filenameRegex.exec(disposition);
+      if (matches != null && matches[1]) {
+        finalFilename = matches[1].replace(/['"]/g, '');
+      }
+    }
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = finalFilename;
+    document.body.appendChild(a);
+    a.click();
+    
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+    }, 100);
+    
+  } catch (error) {
+    console.error("Secure download error:", error);
+    alert("Failed to download file securely: " + error.message);
+  }
+};
+
 
 function App() {
   const fileInputRef = useRef(null);
@@ -49,10 +109,6 @@ function App() {
   const [pageNumberPosition, setPageNumberPosition] = useState("center");
   const [pageOrder, setPageOrder] = useState("");
   const [resizeMode, setResizeMode] = useState("original");
-  const [cropTop, setCropTop] = useState(0);
-  const [cropRight, setCropRight] = useState(0);
-  const [cropBottom, setCropBottom] = useState(0);
-  const [cropLeft, setCropLeft] = useState(0);
   const [metadataTitle, setMetadataTitle] = useState("");
   const [metadataAuthor, setMetadataAuthor] = useState("");
   const [metadataSubject, setMetadataSubject] = useState("");
@@ -62,8 +118,65 @@ function App() {
   const [signPageNumber, setSignPageNumber] = useState(1);
   const [signPosition, setSignPosition] = useState("bottom_right");
   const [signatureWidth, setSignatureWidth] = useState(50);
-const API_BASE =
-    "http://localhost/OnlinePDFPlatform/backend/api";
+  const [currentView, setCurrentView] = useState("home"); // "home", "login", "register", "dashboard"
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem('auth_token') || '');
+
+  const API_BASE = "http://localhost/OnlinePDFPlatform/backend/api";
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      if (!token) return;
+      try {
+        const response = await fetch(`${API_BASE}/me.php`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await response.json();
+        if (response.ok && data.success) {
+          setUser(data.user);
+        } else {
+          setToken('');
+          setUser(null);
+          localStorage.removeItem('auth_token');
+        }
+      } catch (err) {
+        console.error("Auth error", err);
+      }
+    };
+    fetchUser();
+  }, [token]);
+
+  const handleLoginSuccess = (newToken, userData) => {
+    setToken(newToken);
+    setUser(userData);
+    localStorage.setItem('auth_token', newToken);
+    setCurrentView('dashboard');
+  };
+
+  const handleRegisterSuccess = (newToken, userData) => {
+    setToken(newToken);
+    setUser(userData);
+    localStorage.setItem('auth_token', newToken);
+    setCurrentView('dashboard');
+  };
+
+  const handleLogout = async () => {
+    if (token) {
+      try {
+        await fetch(`${API_BASE}/logout.php`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    setToken('');
+    setUser(null);
+    localStorage.removeItem('auth_token');
+    setCurrentView('home');
+  };
+
 
   // =====================================================
   // Reset result
@@ -452,10 +565,16 @@ const API_BASE =
         );
       });
 
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(
         `${API_BASE}/merge.php`,
         {
           method: "POST",
+          headers: headers,
           body: formData,
         }
       );
@@ -543,10 +662,16 @@ const API_BASE =
 
       formData.append("file", pdfFiles[0]);
 
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(
         `${API_BASE}/compress.php`,
         {
           method: "POST",
+          headers: headers,
           body: formData,
         }
       );
@@ -613,8 +738,14 @@ const API_BASE =
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
 
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/remove_blank_pages.php`, {
         method: "POST",
+        headers: headers,
         body: formData,
       });
 
@@ -656,8 +787,15 @@ const API_BASE =
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
 
+      const token = localStorage.getItem("auth_token");
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/pdf_to_powerpoint.php`, {
         method: "POST",
+        headers,
         body: formData,
       });
       const data = await response.json();
@@ -713,6 +851,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/search_pdf.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -794,10 +935,16 @@ const API_BASE =
       formData.append("start_page", String(startPage));
       formData.append("end_page", String(endPage));
 
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(
         `${API_BASE}/split.php`,
         {
           method: "POST",
+          headers: headers,
           body: formData,
         }
       );
@@ -925,6 +1072,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/delete_pages.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -985,6 +1135,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/watermark.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1032,7 +1185,10 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/protect.php`, {
         method: "POST",
-        body: formData,
+        headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
+          body: formData,
       });
 
       const data = await response.json();
@@ -1074,7 +1230,10 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/unlock.php`, {
         method: "POST",
-        body: formData,
+        headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
+          body: formData,
       });
 
       const data = await response.json();
@@ -1113,7 +1272,10 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/pdf_to_text.php`, {
         method: "POST",
-        body: formData,
+        headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
+          body: formData,
       });
 
       const data = await response.json();
@@ -1158,6 +1320,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/page_numbers.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1200,6 +1365,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/organize.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1237,7 +1405,10 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/resize.php`, {
         method: "POST",
-        body: formData,
+        headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
+          body: formData,
       });
 
       const data = await response.json();
@@ -1257,52 +1428,6 @@ const API_BASE =
     }
   };
 
-  const cropPdf = async () => {
-    if (selectedFiles.length !== 1) {
-      setError("Please select exactly 1 PDF file.");
-      return;
-    }
-
-    const margins = [cropTop, cropRight, cropBottom, cropLeft];
-
-    if (margins.some((margin) => !Number.isFinite(margin) || margin < 0)) {
-      setError("Crop margins must be valid non-negative numbers.");
-      return;
-    }
-
-    clearResult();
-    setProcessing(true);
-    setMessage("Cropping your PDF...");
-
-    try {
-      const formData = new FormData();
-      formData.append("file", selectedFiles[0]);
-      formData.append("top", String(cropTop));
-      formData.append("right", String(cropRight));
-      formData.append("bottom", String(cropBottom));
-      formData.append("left", String(cropLeft));
-
-      const response = await fetch(`${API_BASE}/crop.php`, {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "PDF crop failed.");
-      }
-
-      setMessage(data.message);
-      setDownloadUrl(data.download_url);
-      setDownloadText(data.download_text || "Download Cropped PDF");
-    } catch (err) {
-      setMessage("");
-      setError(err.message || "Unable to connect to the server.");
-    } finally {
-      setProcessing(false);
-    }
-  };
 
   const editPdfMetadata = async () => {
     if (selectedFiles.length !== 1) {
@@ -1334,6 +1459,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/metadata.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1371,6 +1499,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/image_to_pdf.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1416,6 +1547,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/sign.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1562,6 +1696,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/add_blank_pages.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
       const data = await response.json();
@@ -1679,13 +1816,6 @@ const API_BASE =
     setResizeMode("original");
   }
 
-  if (tool === "crop") {
-    setMessage("Select 1 PDF file and enter crop margins.");
-    setCropTop(0);
-    setCropRight(0);
-    setCropBottom(0);
-    setCropLeft(0);
-  }
 
   if (tool === "metadata") {
     setMessage("Select 1 PDF file and provide metadata.");
@@ -1785,6 +1915,9 @@ const API_BASE =
         `${API_BASE}/jpg_to_pdf.php`,
         {
           method: "POST",
+          headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
           body: formData,
         }
       );
@@ -1850,6 +1983,9 @@ const API_BASE =
         `${API_BASE}/png_to_pdf.php`,
         {
           method: "POST",
+          headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
           body: formData,
         }
       );
@@ -1916,6 +2052,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/pdf_to_jpg.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -1974,6 +2113,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/pdf_to_png.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -2032,6 +2174,9 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/pdf_to_grayscale.php`, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        },
         body: formData,
       });
 
@@ -2074,8 +2219,15 @@ const API_BASE =
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
 
+      const token = localStorage.getItem("auth_token");
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/pdf_to_word.php`, {
         method: "POST",
+        headers,
         body: formData,
       });
 
@@ -2131,7 +2283,10 @@ const API_BASE =
 
       const response = await fetch(`${API_BASE}/rotate.php`, {
         method: "POST",
-        body: formData,
+        headers: {
+            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          },
+          body: formData,
       });
       const data = await response.json();
 
@@ -2168,8 +2323,15 @@ const API_BASE =
       const formData = new FormData();
       formData.append("file", wordFiles[0]);
 
+      const token = localStorage.getItem("auth_token");
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/word_to_pdf.php`, {
         method: "POST",
+        headers,
         body: formData,
       });
 
@@ -2215,8 +2377,15 @@ const API_BASE =
       const formData = new FormData();
       formData.append("file", powerPointFiles[0]);
 
+      const token = localStorage.getItem("auth_token");
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/powerpoint_to_pdf.php`, {
         method: "POST",
+        headers,
         body: formData,
       });
       const data = await response.json();
@@ -2250,7 +2419,12 @@ const API_BASE =
     try {
       const formData = new FormData();
       formData.append("file", excelFiles[0]);
-      const response = await fetch(`${API_BASE}/excel_to_pdf.php`, { method: "POST", body: formData });
+      const token = localStorage.getItem("auth_token");
+      const response = await fetch(`${API_BASE}/excel_to_pdf.php`, { 
+        method: "POST", 
+        headers: { "Authorization": `Bearer ${token}` },
+        body: formData 
+      });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Excel to PDF conversion failed.");
       setMessage(data.message);
@@ -2277,7 +2451,18 @@ const API_BASE =
     try {
       const formData = new FormData();
       formData.append("file", selectedFiles[0]);
-      const response = await fetch(`${API_BASE}/pdf_to_excel.php`, { method: "POST", body: formData });
+
+      const token = localStorage.getItem("auth_token");
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${API_BASE}/pdf_to_excel.php`, {
+        method: "POST",
+        headers,
+        body: formData,
+      });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "PDF to Excel conversion failed.");
       setMessage(data.message);
@@ -2320,35 +2505,28 @@ const API_BASE =
           </div>
 
           <nav className="navigation">
-
-            <a href="#tools">
-              Tools
-            </a>
-
-            <a href="#features">
-              Features
-            </a>
-
-            <a href="#about">
-              About
-            </a>
-
+            <a href="#tools" onClick={() => setCurrentView("home")}>Tools</a>
+            <a href="#features" onClick={() => setCurrentView("home")}>Features</a>
+            <a href="#about" onClick={() => setCurrentView("home")}>About</a>
           </nav>
 
           <div className="header-actions">
-
-            <button
-              type="button"
-              className="signup-btn"
-              onClick={() =>
-                document.getElementById("upload")?.scrollIntoView({
-                  behavior: "smooth",
-                })
-              }
-            >
-              Start converting
-            </button>
-
+            {user ? (
+              <>
+                <button type="button" className="signup-btn" onClick={() => setCurrentView('dashboard')}>
+                  Dashboard
+                </button>
+                <button type="button" className="login-btn" onClick={handleLogout}>
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="login-btn" onClick={() => setCurrentView('login')}>
+                  Login
+                </button>
+              </>
+            )}
           </div>
 
         </div>
@@ -2361,7 +2539,10 @@ const API_BASE =
       ================================================= */}
 
       <main>
+        {currentView === 'login' && <Login onLoginSuccess={handleLoginSuccess} />}
+        {currentView === 'dashboard' && user && <Dashboard user={user} token={token} />}
 
+        <div style={{ display: currentView === 'home' ? 'block' : 'none' }}>
         {/* =================================================
             HERO
         ================================================= */}
@@ -3525,6 +3706,7 @@ const API_BASE =
                         }}
                       >
                         <option value="original">Original size</option>
+                        <option value="reduce">Reduce File Size</option>
                         <option value="a4">A4</option>
                         <option value="letter">Letter</option>
                       </select>
@@ -3540,46 +3722,6 @@ const API_BASE =
                       </button>
                     </>
                   )}
-
-                  {selectedFiles.length === 1 &&
-                    activeTool === "crop" && (
-
-                    <>
-                      {[
-                        ["Top", cropTop, setCropTop],
-                        ["Right", cropRight, setCropRight],
-                        ["Bottom", cropBottom, setCropBottom],
-                        ["Left", cropLeft, setCropLeft],
-                      ].map(([label, value, setter]) => (
-                        <label
-                          key={label}
-                          className="rotation-control"
-                        >
-                          <span>{label}</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.1"
-                            value={value}
-                            onChange={(event) =>
-                              setter(Number(event.target.value))
-                            }
-                          />
-                        </label>
-                      ))}
-
-                      <button
-                        type="button"
-                        className="upload-button"
-                        onClick={cropPdf}
-                        disabled={processing}
-                        style={{ marginTop: "20px" }}
-                      >
-                        {processing ? "Cropping..." : "Crop PDF"}
-                      </button>
-                    </>
-                  )}
-
                   {selectedFiles.length === 1 &&
                     activeTool === "metadata" && (
 
@@ -3896,23 +4038,17 @@ const API_BASE =
                     }}
                   >
 
-                    <a
-                      href={
-                        downloadUrl
-                      }
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
                       style={{
-                        display:
-                          "inline-block",
-                        textDecoration:
-                          "none",
+                        display: "inline-block",
+                        textDecoration: "none",
                       }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
 
                   </div>
 
@@ -4061,23 +4197,17 @@ const API_BASE =
                     }}
                   >
 
-                    <a
-                      href={
-                        downloadUrl
-                      }
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
                       style={{
-                        display:
-                          "inline-block",
-                        textDecoration:
-                          "none",
+                        display: "inline-block",
+                        textDecoration: "none",
                       }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
 
                   </div>
 
@@ -4136,16 +4266,17 @@ const API_BASE =
 
                   {downloadUrl && (
                     <div style={{ marginTop: "18px", textAlign: "center" }}>
-                      <a
-                        href={downloadUrl}
-                        download
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="upload-button"
-                        style={{ display: "inline-block", textDecoration: "none" }}
-                      >
-                        {downloadText}
-                      </a>
+                      <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
+                      className="upload-button"
+                      style={{
+                        display: "inline-block",
+                        textDecoration: "none",
+                      }}
+                    >
+                      {downloadText}
+                    </button>
                     </div>
                   )}
                 </div>
@@ -4297,23 +4428,17 @@ const API_BASE =
                     }}
                   >
 
-                    <a
-                      href={
-                        downloadUrl
-                      }
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
                       style={{
-                        display:
-                          "inline-block",
-                        textDecoration:
-                          "none",
+                        display: "inline-block",
+                        textDecoration: "none",
                       }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
 
                   </div>
 
@@ -4439,23 +4564,17 @@ const API_BASE =
                     }}
                   >
 
-                    <a
-                      href={
-                        downloadUrl
-                      }
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
                       style={{
-                        display:
-                          "inline-block",
-                        textDecoration:
-                          "none",
+                        display: "inline-block",
+                        textDecoration: "none",
                       }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
 
                   </div>
 
@@ -4514,16 +4633,17 @@ const API_BASE =
 
                 {downloadUrl && (
                   <div style={{ marginTop: "18px", textAlign: "center" }}>
-                    <a
-                      href={downloadUrl}
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
-                      style={{ display: "inline-block", textDecoration: "none" }}
+                      style={{
+                        display: "inline-block",
+                        textDecoration: "none",
+                      }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>
@@ -4645,23 +4765,17 @@ const API_BASE =
                     }}
                   >
 
-                    <a
-                      href={
-                        downloadUrl
-                      }
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
                       style={{
-                        display:
-                          "inline-block",
-                        textDecoration:
-                          "none",
+                        display: "inline-block",
+                        textDecoration: "none",
                       }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
 
                   </div>
 
@@ -4711,11 +4825,9 @@ const API_BASE =
                       textAlign: "center",
                     }}
                   >
-                    <a
-                      href={downloadUrl}
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleSecureDownload(downloadUrl, 'document.pdf')}
                       className="upload-button"
                       style={{
                         display: "inline-block",
@@ -4723,7 +4835,7 @@ const API_BASE =
                       }}
                     >
                       {downloadText}
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>
@@ -4770,6 +4882,18 @@ const API_BASE =
               {activeTool === "edit_pdf" && selectedFiles.length === 1 && (
                 <PdfEditor file={selectedFiles[0]} onCancel={clearFiles} />
               )}
+              {activeTool === "edit-pdf-text" && selectedFiles.length === 1 && (
+                <EditPdfText 
+                  file={selectedFiles[0]} 
+                  onBack={clearFiles} 
+                  onComplete={(data) => {
+                    setDownloadUrl(data.download_url);
+                    setDownloadText(data.download_text);
+                    setMessage(data.message);
+                    setActiveTool(""); 
+                  }} 
+                />
+              )}
             </div>
 
             <div className="tools-grid">
@@ -4785,6 +4909,25 @@ const API_BASE =
                   className="tool-button"
                   onClick={() => {
                     setActiveTool("edit_pdf");
+                    clearFiles();
+                    document.getElementById("upload")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  Select tool
+                </button>
+              </div>
+
+              {/* EDIT PDF TEXT */}
+              <div className="tool-card">
+                <div className="tool-icon" role="img" aria-label="Edit PDF Text">
+                  📝
+                </div>
+                <h3>Edit PDF Text</h3>
+                <p>Modify existing text directly inside your PDF.</p>
+                <button
+                  className="tool-button"
+                  onClick={() => {
+                    setActiveTool("edit-pdf-text");
                     clearFiles();
                     document.getElementById("upload")?.scrollIntoView({ behavior: "smooth" });
                   }}
@@ -5137,24 +5280,6 @@ const API_BASE =
                 </button>
               </div>
 
-              {/* CROP PDF */}
-
-              <div className="tool-card">
-                <div className="tool-icon" role="img" aria-label="Crop PDF">
-                  CRO
-                </div>
-                <h3>Crop PDF</h3>
-                <p>
-                  Trim the outer margins of every PDF page.
-                </p>
-                <button
-                  type="button"
-                  className="tool-button"
-                  onClick={() => handleToolClick("crop")}
-                >
-                  Open Tool
-                </button>
-              </div>
 
               {/* EDIT PDF METADATA */}
 
@@ -5602,6 +5727,8 @@ const API_BASE =
           </div>
 
         </section>
+
+        </div>
 
       </main>
 

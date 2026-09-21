@@ -1,21 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header('Content-Type: application/json; charset=utf-8');
-$allowedOrigins = ['http://localhost:5173', 'http://localhost:5174'];
-$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-
-if (in_array($origin, $allowedOrigins, true)) {
-    header('Access-Control-Allow-Origin: ' . $origin);
-    header('Vary: Origin');
-}
-
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -25,6 +14,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ]);
     exit;
 }
+
+$user = requireUser($pdo);
+
+$jobId = null;
+try {
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'add-blank-pages', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+} catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
+    exit;
+}
+
+
 
 $temporaryInput = null;
 $outputPath = null;
@@ -165,6 +172,28 @@ try {
         throw new RuntimeException('The output PDF could not be created.');
     }
 
+    try {
+        $fileId = registerProcessedFile(
+            $pdo,
+            $user['id'],
+            $originalName,
+            $outputName,
+            $outputPath,
+            'application/pdf'
+        );
+
+        if ($fileId && $jobId) {
+            associateJobFile($pdo, $jobId, $fileId, 'output');
+        }
+    } catch (Throwable $dbErr) {
+        // Ignore DB registration errors, just proceed with returning the PDF
+    }
+
+    if ($jobId) {
+        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
+    }
+
     echo json_encode([
         'success' => true,
         'message' => "Added {$blankPageCount} blank page(s) successfully.",
@@ -172,6 +201,9 @@ try {
         'download_text' => 'Download PDF With Blank Pages'
     ]);
 } catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
     if ($outputPath !== null && file_exists($outputPath)) {
         @unlink($outputPath);
     }

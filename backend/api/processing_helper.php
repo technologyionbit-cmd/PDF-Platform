@@ -1,0 +1,145 @@
+<?php
+
+function getToolIdBySlug($pdo, $slug) {
+    $stmt = $pdo->prepare("SELECT id FROM tools WHERE slug = :slug AND is_active = 1");
+    $stmt->execute(['slug' => $slug]);
+    $tool = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $tool ? $tool['id'] : null;
+}
+
+function createProcessingJob($pdo, $userId, $toolSlug, $operationType) {
+    $toolId = getToolIdBySlug($pdo, $toolSlug);
+    if (!$toolId) {
+        throw new Exception("Tool not found or inactive.");
+    }
+
+    $stmt = $pdo->prepare("
+        INSERT INTO processing_jobs (user_id, tool_id, status, operation_type, started_at)
+        VALUES (:user_id, :tool_id, 'processing', :operation_type, NOW())
+    ");
+    $stmt->execute([
+        'user_id' => $userId,
+        'tool_id' => $toolId,
+        'operation_type' => $operationType
+    ]);
+    
+    return $pdo->lastInsertId();
+}
+
+function createNotification($pdo, $user_id, $title, $message, $type) {
+    try {
+        // Check if notification already exists to prevent duplicates
+        $checkStmt = $pdo->prepare("SELECT id FROM notifications WHERE user_id = :user_id AND title = :title AND message = :message LIMIT 1");
+        $checkStmt->execute([
+            'user_id' => $user_id,
+            'title' => $title,
+            'message' => $message
+        ]);
+        
+        if ($checkStmt->fetch()) {
+            // Notification already exists, do not insert a duplicate
+            return;
+        }
+
+        $stmt = $pdo->prepare("
+            INSERT INTO notifications (user_id, title, message, type)
+            VALUES (:user_id, :title, :message, :type)
+        ");
+        $stmt->execute([
+            'user_id' => $user_id,
+            'title' => $title,
+            'message' => $message,
+            'type' => $type
+        ]);
+    } catch (Exception $e) {
+        error_log("Failed to create notification: " . $e->getMessage());
+    }
+}
+
+function updateJobStatus($pdo, $jobId, $status, $errorMessage = null) {
+    $params = [
+        'status' => $status,
+        'job_id' => $jobId
+    ];
+    
+    $query = "UPDATE processing_jobs SET status = :status";
+    
+    if ($errorMessage !== null) {
+        $query .= ", error_message = :error_message";
+        $params['error_message'] = $errorMessage;
+    }
+    
+    if ($status === 'completed' || $status === 'failed') {
+        $query .= ", completed_at = NOW()";
+    }
+    
+    $query .= " WHERE id = :job_id";
+    
+    $stmt = $pdo->prepare($query);
+    $stmt->execute($params);
+
+    // Notification Logic
+    if ($status === 'completed' || $status === 'failed') {
+        try {
+            $stmtJob = $pdo->prepare("
+                SELECT pj.user_id, t.name AS tool_name 
+                FROM processing_jobs pj
+                LEFT JOIN tools t ON pj.tool_id = t.id
+                WHERE pj.id = :job_id
+            ");
+            $stmtJob->execute(['job_id' => $jobId]);
+            $jobInfo = $stmtJob->fetch(PDO::FETCH_ASSOC);
+            
+            if ($jobInfo && $jobInfo['user_id']) {
+                $toolName = $jobInfo['tool_name'] ? $jobInfo['tool_name'] : 'Unknown Tool';
+                if ($status === 'completed') {
+                    $title = 'Processing Completed';
+                    $message = "Your file was successfully processed by {$toolName}. [Job #{$jobId}]";
+                    $type = 'success';
+                } else {
+                    $title = 'Processing Failed';
+                    $errorDetails = $errorMessage ? ": {$errorMessage}" : "";
+                    $message = "Processing failed for {$toolName}{$errorDetails} [Job #{$jobId}]";
+                    $type = 'error';
+                }
+                createNotification($pdo, $jobInfo['user_id'], $title, $message, $type);
+            }
+        } catch (Exception $e) {
+            error_log("Failed to handle notification for job {$jobId}: " . $e->getMessage());
+        }
+    }
+}
+
+function associateJobFile($pdo, $jobId, $fileId, $fileRole) {
+    $stmt = $pdo->prepare("
+        INSERT INTO processing_job_files (job_id, file_id, file_role)
+        VALUES (:job_id, :file_id, :file_role)
+    ");
+    $stmt->execute([
+        'job_id' => $jobId,
+        'file_id' => $fileId,
+        'file_role' => $fileRole
+    ]);
+}
+
+function registerProcessedFile($pdo, $userId, $originalName, $storedName, $filePath, $mimeType) {
+    try {
+        $fileSize = file_exists($filePath) ? filesize($filePath) : 0;
+        $stmt = $pdo->prepare("
+            INSERT INTO files (user_id, original_name, stored_name, file_path, mime_type, file_size)
+            VALUES (:user_id, :original_name, :stored_name, :file_path, :mime_type, :file_size)
+        ");
+        $stmt->execute([
+            'user_id' => $userId,
+            'original_name' => $originalName,
+            'stored_name' => $storedName,
+            'file_path' => $filePath,
+            'mime_type' => $mimeType,
+            'file_size' => $fileSize
+        ]);
+        return $pdo->lastInsertId();
+    } catch (Exception $e) {
+        error_log("Failed to register processed file: " . $e->getMessage());
+        return null;
+    }
+}

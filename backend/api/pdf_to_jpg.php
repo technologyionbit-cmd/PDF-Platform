@@ -1,14 +1,10 @@
 <?php
+ini_set('display_errors', 0);
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+require_once __DIR__ . '/processing_helper.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -16,6 +12,22 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         'success' => false,
         'message' => 'Only POST requests are allowed.'
     ]);
+    exit;
+}
+
+$user = requireUser($pdo);
+
+$jobId = null;
+try {
+    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
+    $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-image', $originalName);
+    updateJobStatus($pdo, $jobId, 'processing');
+} catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create processing job.']);
     exit;
 }
 
@@ -163,6 +175,28 @@ try {
         throw new RuntimeException('The ZIP file could not be created.');
     }
 
+    $baseNameOriginal = pathinfo($originalName, PATHINFO_FILENAME);
+    foreach ($renderedFiles as $index => $renderedFile) {
+        $pageNumber = $index + 1;
+        $pageOriginalName = $baseNameOriginal . '_page_' . $pageNumber . '.jpg';
+        $fileNameOnly = basename($renderedFile);
+        
+        try {
+            $fileId = registerProcessedFile($pdo, $user['id'], $pageOriginalName, $fileNameOnly, $renderedFile, 'image/jpeg');
+            if ($jobId) {
+                associateJobFile($pdo, $jobId, $fileId, 'output');
+            }
+        } catch (Throwable $dbErr) {
+            // Silently ignore DB errors to not break the tool
+        }
+    }
+    
+    $isSuccess = true;
+
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'completed');
+    }
+
     echo json_encode([
         'success' => true,
         'message' => "Converted {$totalPages} PDF page(s) to JPG images.",
@@ -170,6 +204,9 @@ try {
         'download_text' => 'Download JPG Images'
     ]);
 } catch (Throwable $e) {
+    if ($jobId) {
+        updateJobStatus($pdo, $jobId, 'failed');
+    }
     if ($zip instanceof ZipArchive) {
         $zip->close();
     }
@@ -188,16 +225,18 @@ try {
         @unlink($temporaryInput);
     }
 
-    foreach ($renderedFiles as $renderedFile) {
-        if (file_exists($renderedFile)) {
-            @unlink($renderedFile);
-        }
-    }
-
-    if ($renderedFileGlob !== null) {
-        foreach (glob($renderedFileGlob) ?: [] as $renderedFile) {
+    if (empty($isSuccess)) {
+        foreach ($renderedFiles as $renderedFile) {
             if (file_exists($renderedFile)) {
                 @unlink($renderedFile);
+            }
+        }
+
+        if ($renderedFileGlob !== null) {
+            foreach (glob($renderedFileGlob) ?: [] as $renderedFile) {
+                if (file_exists($renderedFile)) {
+                    @unlink($renderedFile);
+                }
             }
         }
     }
