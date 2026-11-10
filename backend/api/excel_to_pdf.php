@@ -123,14 +123,17 @@ $tmpName = $file["tmp_name"];
 $mimeType = $file["type"] ?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 // Convert using ConvertAPI
-$convertUrl = 'https://v2.convertapi.com/convert/' . $extension . '/to/pdf?Secret=' . urlencode(trim($convertApiSecret));
+// Secret goes in the Authorization header (never in the URL, where it would be logged).
+$convertUrl = 'https://v2.convertapi.com/convert/' . $extension . '/to/pdf';
 $ch = curl_init($convertUrl);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, [
     'File' => new CURLFile($tmpName, $mimeType, $file['name'])
 ]);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . trim($convertApiSecret)]);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 
 $response = curl_exec($ch);
 

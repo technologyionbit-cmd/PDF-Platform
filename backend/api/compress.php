@@ -85,6 +85,7 @@ try {
         ' -sDEVICE=pdfwrite' .
         ' -dCompatibilityLevel=1.4' .
         ' -dPDFSETTINGS=/ebook' .
+        ' -dSAFER' .
         ' -dNOPAUSE' .
         ' -dQUIET' .
         ' -dBATCH' .

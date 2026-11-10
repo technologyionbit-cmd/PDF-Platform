@@ -1,5 +1,7 @@
 \# OnlinePDFPlatform
 
+> **Installation and configuration:** follow [SETUP.md](SETUP.md) (it supersedes the older notes below). Security architecture: [docs/SECURITY_NOTES.md](docs/SECURITY_NOTES.md). PDF engine notes: [docs/PDF_COMPATIBILITY.md](docs/PDF_COMPATIBILITY.md).
+
 
 
 OnlinePDFPlatform is a web-based PDF processing platform that provides users with a collection of tools for creating, editing, converting, organizing, and managing PDF files.
