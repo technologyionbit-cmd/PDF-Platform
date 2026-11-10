@@ -1,15 +1,26 @@
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-
+// Firebase (Google sign-in) is optional and configured through VITE_FIREBASE_* variables.
+// Firebase web config values are public identifiers, not secrets.
 const firebaseConfig = {
-  apiKey: "AIzaSyAxtnn4GkVVeqm6j_oXZJNK3eQxR-hXQkg",
-  authDomain: "onlinepdfplatform-6e162.firebaseapp.com",
-  projectId: "onlinepdfplatform-6e162",
-  storageBucket: "onlinepdfplatform-6e162.firebasestorage.app",
-  messagingSenderId: "1086195215578",
-  appId: "1:1086195215578:web:2af5309bfeee5d674cc9e3"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const app = initializeApp(firebaseConfig);
+export const googleSignInEnabled = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
 
-export const auth = getAuth(app);
+let authPromise = null;
+
+/** Lazily initialise Firebase Auth only when Google sign-in is actually used. */
+export function getFirebaseAuth() {
+  if (!googleSignInEnabled) {
+    return Promise.reject(new Error("Google sign-in is not configured."));
+  }
+  if (!authPromise) {
+    authPromise = Promise.all([import("firebase/app"), import("firebase/auth")]).then(([appMod, authMod]) => {
+      const app = appMod.initializeApp(firebaseConfig);
+      return { auth: authMod.getAuth(app), authMod };
+    });
+  }
+  return authPromise;
+}

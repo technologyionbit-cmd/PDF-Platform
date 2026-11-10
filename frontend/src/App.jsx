@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { API_BASE, apiFetch } from "./config";
 import PdfEditor from "./components/PdfEditor";
 import EditPdfText from "./components/EditPdfText";
 import Login from "./components/Login";
+import Register from "./components/Register";
+import ForgotPassword from "./components/ForgotPassword";
 import Dashboard from "./components/Dashboard";
 import "./App.css";
 import "./dashboard.css";
@@ -9,22 +12,29 @@ import "./dashboard.css";
 
 export const handleSecureDownload = async (url, filename = 'download.pdf') => {
   try {
-    const token = localStorage.getItem("auth_token");
-    
-    // Intercept legacy direct uploads URLs to fix 403 Forbidden and CORS fetch errors
-    let finalUrl = url;
-    if (finalUrl && finalUrl.includes('/backend/uploads/')) {
-      const parts = finalUrl.split('/backend/uploads/');
-      const storedFilename = parts[1];
-      finalUrl = parts[0] + '/backend/api/download.php?file=' + storedFilename;
+    // Locally generated files (e.g. the PDF editor export) are blob: URLs.
+    if (url && url.startsWith('blob:')) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
     }
 
-    const response = await fetch(finalUrl, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    });
-    
+    // The backend returns app-relative URLs ("download.php?file=..."). Older records may
+    // still hold absolute /backend/uploads/ or .../api/download.php URLs; map them to the
+    // authenticated download endpoint of the configured API.
+    let finalUrl = url;
+    if (finalUrl && finalUrl.includes('/backend/uploads/')) {
+      finalUrl = 'download.php?file=' + finalUrl.split('/backend/uploads/')[1];
+    } else if (finalUrl && /^https?:\/\/.*\/download\.php\?/.test(finalUrl)) {
+      finalUrl = 'download.php?' + finalUrl.split('download.php?')[1];
+    }
+
+    const response = await apiFetch(finalUrl);
+
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.message || "Download failed");
@@ -120,60 +130,36 @@ function App() {
   const [signatureWidth, setSignatureWidth] = useState(50);
   const [currentView, setCurrentView] = useState("home"); // "home", "login", "register", "dashboard"
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('auth_token') || '');
+  const [authView, setAuthView] = useState({ verifyEmail: '' });
 
-  const API_BASE = "http://localhost/OnlinePDFPlatform/backend/api";
-
+  // The session lives in an HttpOnly cookie; ask the server who we are.
   useEffect(() => {
-    const fetchUser = async () => {
-      if (!token) return;
-      try {
-        const response = await fetch(`${API_BASE}/me.php`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const data = await response.json();
-        if (response.ok && data.success) {
-          setUser(data.user);
-        } else {
-          setToken('');
-          setUser(null);
-          localStorage.removeItem('auth_token');
-        }
-      } catch (err) {
-        console.error("Auth error", err);
-      }
-    };
-    fetchUser();
-  }, [token]);
+    let cancelled = false;
+    apiFetch(`${API_BASE}/me.php`)
+      .then((response) => response.json().then((data) => ({ response, data })))
+      .then(({ response, data }) => {
+        if (!cancelled) setUser(response.ok && data.success ? data.user : null);
+      })
+      .catch((err) => console.error("Auth error", err));
+    return () => { cancelled = true; };
+  }, []);
 
-  const handleLoginSuccess = (newToken, userData) => {
-    setToken(newToken);
+  const handleLoginSuccess = (userData) => {
     setUser(userData);
-    localStorage.setItem('auth_token', newToken);
     setCurrentView('dashboard');
   };
 
-  const handleRegisterSuccess = (newToken, userData) => {
-    setToken(newToken);
-    setUser(userData);
-    localStorage.setItem('auth_token', newToken);
-    setCurrentView('dashboard');
-  };
+  const showLogin = () => { setAuthView({ verifyEmail: '' }); setCurrentView('login'); };
+  const showRegister = () => { setAuthView({ verifyEmail: '' }); setCurrentView('register'); };
+  const showVerification = (email) => { setAuthView({ verifyEmail: email }); setCurrentView('register'); };
 
   const handleLogout = async () => {
-    if (token) {
-      try {
-        await fetch(`${API_BASE}/logout.php`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-      } catch (e) {
-        console.error(e);
-      }
+    try {
+      await apiFetch(`${API_BASE}/logout.php`, { method: 'POST' });
+    } catch (e) {
+      console.error(e);
     }
-    setToken('');
     setUser(null);
-    localStorage.removeItem('auth_token');
     setCurrentView('home');
   };
 
@@ -566,12 +552,8 @@ function App() {
       });
 
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(
-        `${API_BASE}/merge.php`,
+      const response = await apiFetch(`${API_BASE}/merge.php`,
         {
           method: "POST",
           headers: headers,
@@ -663,12 +645,8 @@ function App() {
       formData.append("file", pdfFiles[0]);
 
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(
-        `${API_BASE}/compress.php`,
+      const response = await apiFetch(`${API_BASE}/compress.php`,
         {
           method: "POST",
           headers: headers,
@@ -739,11 +717,8 @@ function App() {
       formData.append("file", pdfFiles[0]);
 
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(`${API_BASE}/remove_blank_pages.php`, {
+      const response = await apiFetch(`${API_BASE}/remove_blank_pages.php`, {
         method: "POST",
         headers: headers,
         body: formData,
@@ -786,14 +761,10 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
-
-      const token = localStorage.getItem("auth_token");
+
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(`${API_BASE}/pdf_to_powerpoint.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_powerpoint.php`, {
         method: "POST",
         headers,
         body: formData,
@@ -849,10 +820,9 @@ function App() {
       formData.append("file", pdfFiles[0]);
       formData.append("search_term", searchTerm);
 
-      const response = await fetch(`${API_BASE}/search_pdf.php`, {
+      const response = await apiFetch(`${API_BASE}/search_pdf.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -936,12 +906,8 @@ function App() {
       formData.append("end_page", String(endPage));
 
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(
-        `${API_BASE}/split.php`,
+      const response = await apiFetch(`${API_BASE}/split.php`,
         {
           method: "POST",
           headers: headers,
@@ -1070,10 +1036,9 @@ function App() {
       formData.append("file", pdfFiles[0]);
       formData.append("pages", pageList.join(","));
 
-      const response = await fetch(`${API_BASE}/delete_pages.php`, {
+      const response = await apiFetch(`${API_BASE}/delete_pages.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1133,10 +1098,9 @@ function App() {
       formData.append("file", selectedFiles[0]);
       formData.append("watermark_text", text);
 
-      const response = await fetch(`${API_BASE}/watermark.php`, {
+      const response = await apiFetch(`${API_BASE}/watermark.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1183,10 +1147,9 @@ function App() {
       formData.append("file", selectedFiles[0]);
       formData.append("password", pdfPassword);
 
-      const response = await fetch(`${API_BASE}/protect.php`, {
+      const response = await apiFetch(`${API_BASE}/protect.php`, {
         method: "POST",
-        headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
           },
           body: formData,
       });
@@ -1228,10 +1191,9 @@ function App() {
       formData.append("file", selectedFiles[0]);
       formData.append("password", pdfPassword);
 
-      const response = await fetch(`${API_BASE}/unlock.php`, {
+      const response = await apiFetch(`${API_BASE}/unlock.php`, {
         method: "POST",
-        headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
           },
           body: formData,
       });
@@ -1270,10 +1232,9 @@ function App() {
       const formData = new FormData();
       formData.append("file", selectedFiles[0]);
 
-      const response = await fetch(`${API_BASE}/pdf_to_text.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_text.php`, {
         method: "POST",
-        headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
           },
           body: formData,
       });
@@ -1318,10 +1279,9 @@ function App() {
       formData.append("start_number", String(pageNumberStart));
       formData.append("position", pageNumberPosition);
 
-      const response = await fetch(`${API_BASE}/page_numbers.php`, {
+      const response = await apiFetch(`${API_BASE}/page_numbers.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1363,10 +1323,9 @@ function App() {
       formData.append("file", selectedFiles[0]);
       formData.append("page_order", pageOrder.trim());
 
-      const response = await fetch(`${API_BASE}/organize.php`, {
+      const response = await apiFetch(`${API_BASE}/organize.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1403,10 +1362,9 @@ function App() {
       formData.append("file", selectedFiles[0]);
       formData.append("resize_mode", resizeMode);
 
-      const response = await fetch(`${API_BASE}/resize.php`, {
+      const response = await apiFetch(`${API_BASE}/resize.php`, {
         method: "POST",
-        headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
           },
           body: formData,
       });
@@ -1457,10 +1415,9 @@ function App() {
       formData.append("subject", metadataSubject);
       formData.append("keywords", metadataKeywords);
 
-      const response = await fetch(`${API_BASE}/metadata.php`, {
+      const response = await apiFetch(`${API_BASE}/metadata.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1497,10 +1454,9 @@ function App() {
       formData.append("pdf_file", selectedFiles[0]);
       formData.append("image_file", imageFile);
 
-      const response = await fetch(`${API_BASE}/image_to_pdf.php`, {
+      const response = await apiFetch(`${API_BASE}/image_to_pdf.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1545,10 +1501,9 @@ function App() {
       formData.append("position", signPosition);
       formData.append("signature_width", String(signatureWidth));
 
-      const response = await fetch(`${API_BASE}/sign.php`, {
+      const response = await apiFetch(`${API_BASE}/sign.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1694,10 +1649,9 @@ function App() {
         formData.append("position_page", String(blankPagePosition));
       }
 
-      const response = await fetch(`${API_BASE}/add_blank_pages.php`, {
+      const response = await apiFetch(`${API_BASE}/add_blank_pages.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -1911,12 +1865,10 @@ function App() {
         formData.append("files[]", file);
       });
 
-      const response = await fetch(
-        `${API_BASE}/jpg_to_pdf.php`,
+      const response = await apiFetch(`${API_BASE}/jpg_to_pdf.php`,
         {
           method: "POST",
-          headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          headers: {
           },
           body: formData,
         }
@@ -1979,12 +1931,10 @@ function App() {
         formData.append("files[]", file);
       });
 
-      const response = await fetch(
-        `${API_BASE}/png_to_pdf.php`,
+      const response = await apiFetch(`${API_BASE}/png_to_pdf.php`,
         {
           method: "POST",
-          headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+          headers: {
           },
           body: formData,
         }
@@ -2050,10 +2000,9 @@ function App() {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
 
-      const response = await fetch(`${API_BASE}/pdf_to_jpg.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_jpg.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -2111,10 +2060,9 @@ function App() {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
 
-      const response = await fetch(`${API_BASE}/pdf_to_png.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_png.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -2172,10 +2120,9 @@ function App() {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
 
-      const response = await fetch(`${API_BASE}/pdf_to_grayscale.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_grayscale.php`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
         },
         body: formData,
       });
@@ -2218,14 +2165,10 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
-
-      const token = localStorage.getItem("auth_token");
+
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(`${API_BASE}/pdf_to_word.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_word.php`, {
         method: "POST",
         headers,
         body: formData,
@@ -2281,10 +2224,9 @@ function App() {
       formData.append("file", selectedFiles[0]);
       formData.append("rotation", String(rotationAngle));
 
-      const response = await fetch(`${API_BASE}/rotate.php`, {
+      const response = await apiFetch(`${API_BASE}/rotate.php`, {
         method: "POST",
-        headers: {
-            "Authorization": `Bearer ${localStorage.getItem("auth_token")}`
+        headers: {
           },
           body: formData,
       });
@@ -2322,14 +2264,10 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", wordFiles[0]);
-
-      const token = localStorage.getItem("auth_token");
+
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(`${API_BASE}/word_to_pdf.php`, {
+      const response = await apiFetch(`${API_BASE}/word_to_pdf.php`, {
         method: "POST",
         headers,
         body: formData,
@@ -2376,14 +2314,10 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", powerPointFiles[0]);
-
-      const token = localStorage.getItem("auth_token");
+
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(`${API_BASE}/powerpoint_to_pdf.php`, {
+      const response = await apiFetch(`${API_BASE}/powerpoint_to_pdf.php`, {
         method: "POST",
         headers,
         body: formData,
@@ -2418,11 +2352,10 @@ function App() {
 
     try {
       const formData = new FormData();
-      formData.append("file", excelFiles[0]);
-      const token = localStorage.getItem("auth_token");
-      const response = await fetch(`${API_BASE}/excel_to_pdf.php`, { 
+      formData.append("file", excelFiles[0]);
+      const response = await apiFetch(`${API_BASE}/excel_to_pdf.php`, { 
         method: "POST", 
-        headers: { "Authorization": `Bearer ${token}` },
+        
         body: formData 
       });
       const data = await response.json();
@@ -2451,14 +2384,10 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", selectedFiles[0]);
-
-      const token = localStorage.getItem("auth_token");
+
       const headers = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
-      const response = await fetch(`${API_BASE}/pdf_to_excel.php`, {
+      const response = await apiFetch(`${API_BASE}/pdf_to_excel.php`, {
         method: "POST",
         headers,
         body: formData,
@@ -2522,8 +2451,11 @@ function App() {
               </>
             ) : (
               <>
-                <button type="button" className="login-btn" onClick={() => setCurrentView('login')}>
+                <button type="button" className="login-btn" onClick={showLogin}>
                   Login
+                </button>
+                <button type="button" className="signup-btn" onClick={showRegister}>
+                  Sign up
                 </button>
               </>
             )}
@@ -2539,8 +2471,19 @@ function App() {
       ================================================= */}
 
       <main>
-        {currentView === 'login' && <Login onLoginSuccess={handleLoginSuccess} />}
-        {currentView === 'dashboard' && user && <Dashboard user={user} token={token} />}
+        {currentView === 'login' && (
+          <Login
+            onLoginSuccess={handleLoginSuccess}
+            onSwitchToRegister={showRegister}
+            onForgotPassword={() => setCurrentView('forgot')}
+            onNeedsVerification={showVerification}
+          />
+        )}
+        {currentView === 'register' && (
+          <Register key={authView.verifyEmail || 'new'} initialVerificationEmail={authView.verifyEmail} onSwitchToLogin={showLogin} />
+        )}
+        {currentView === 'forgot' && <ForgotPassword onSwitchToLogin={showLogin} />}
+        {currentView === 'dashboard' && user && <Dashboard user={user} />}
 
         <div style={{ display: currentView === 'home' ? 'block' : 'none' }}>
         {/* =================================================

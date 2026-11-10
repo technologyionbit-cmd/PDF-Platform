@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { API_BASE, apiFetch } from "../config";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
 import * as fabric from "fabric";
@@ -663,22 +664,22 @@ const PdfEditor = ({ file, onCancel }) => {
       setMessage("PDF exported successfully! Syncing with My Files...");
 
       // Sync with backend
-      const token = localStorage.getItem("auth_token");
-      if (token) {
+      {
         const formData = new FormData();
         formData.append("file", blob, "edited_document.pdf");
 
         try {
-          const response = await fetch("http://localhost/OnlinePDFPlatform/backend/api/save_edited_pdf.php", {
+          const response = await apiFetch(`${API_BASE}/save_edited_pdf.php`, {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${token}`
             },
             body: formData
           });
           
           const data = await response.json();
-          if (data.success) {
+          if (response.status === 401) {
+            setMessage("PDF exported successfully! Log in to keep a copy in My Files.");
+          } else if (data.success) {
             setMessage("Edited PDF saved to My Files successfully!");
           } else {
             setError(`Exported locally, but failed to save to My Files: ${data.message}`);
@@ -687,8 +688,6 @@ const PdfEditor = ({ file, onCancel }) => {
           console.error("Upload error:", uploadErr);
           setError("Exported locally, but failed to sync with My Files due to network error.");
         }
-      } else {
-        setMessage("PDF exported successfully!"); // Fallback if no token (guest user)
       }
 
     } catch (err) {

@@ -85,6 +85,9 @@ body {
 
 .login-btn {
   background: transparent;
+  /* was inheriting white text on the white header (invisible Login/Logout) */
+  color: #1f2937;
+  border: 1px solid #d1d5db;
 }
 
 .signup-btn {
@@ -396,8 +399,11 @@ body {
     width: calc(100% - 24px);
   }
 
-  .login-btn {
-    display: none;
+  .login-btn,
+  .signup-btn {
+    /* keep auth actions reachable on phones (Login/Logout were hidden) */
+    padding: 8px 10px;
+    font-size: 0.85rem;
   }
 
   .hero-section {

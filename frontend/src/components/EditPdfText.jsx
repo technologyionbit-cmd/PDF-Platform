@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
+import { API_BASE, apiFetch } from "../config";
 import * as pdfjsLib from "pdfjs-dist/build/pdf";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
-
-const API_BASE = "http://localhost/OnlinePDFPlatform/backend/api";
+
 
 const EditPdfText = ({ file, onBack, onComplete }) => {
   const [pdfDoc, setPdfDoc] = useState(null);
@@ -149,8 +149,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
   const handleSave = async () => {
     setProcessing(true);
     setError(null);
-    try {
-      const token = localStorage.getItem("auth_token");
+    try {
       const formData = new FormData();
       formData.append("file", file);
       
@@ -158,9 +157,9 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
       const modsArray = Object.values(modifications);
       formData.append("modifications", JSON.stringify(modsArray));
       
-      const response = await fetch(`${API_BASE}/edit_pdf_text.php`, {
+      const response = await apiFetch(`${API_BASE}/edit_pdf_text.php`, {
         method: "POST",
-        headers: { "Authorization": `Bearer ${token}` },
+        
         body: formData
       });
       

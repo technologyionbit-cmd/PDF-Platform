@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE, apiFetch, apiUrl } from "../config";
 import { handleSecureDownload } from "../App";
 
-const API_BASE = "http://localhost/OnlinePDFPlatform/backend/api";
 
-const Dashboard = ({ user, token }) => {
+const Dashboard = ({ user }) => {
   const [activeTab, setActiveTab] = useState('profile');
   const [files, setFiles] = useState([]);
   const [history, setHistory] = useState([]);
@@ -48,9 +48,8 @@ const Dashboard = ({ user, token }) => {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/my_files.php`, {
+      const response = await apiFetch(`${API_BASE}/my_files.php`, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -69,11 +68,10 @@ const Dashboard = ({ user, token }) => {
     }
     
     try {
-      const response = await fetch(`${API_BASE}/delete_file.php`, {
+      const response = await apiFetch(`${API_BASE}/delete_file.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ file_id: fileId })
       });
@@ -92,9 +90,8 @@ const Dashboard = ({ user, token }) => {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/history.php`, {
+      const response = await apiFetch(`${API_BASE}/history.php`, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -111,9 +108,8 @@ const Dashboard = ({ user, token }) => {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/notifications.php`, {
+      const response = await apiFetch(`${API_BASE}/notifications.php`, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -131,15 +127,14 @@ const Dashboard = ({ user, token }) => {
     setError('');
     setSuccessMessage('');
     try {
-      const url = new URL(`${API_BASE}/admin_users.php`);
+      const url = new URL(apiUrl(`${API_BASE}/admin_users.php`), window.location.origin);
       url.searchParams.append('page', usersPage);
       url.searchParams.append('limit', 10);
       if (usersSearch) {
         url.searchParams.append('search', usersSearch);
       }
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -165,9 +160,8 @@ const Dashboard = ({ user, token }) => {
 
   const fetchAdminStats = async () => {
     try {
-      const response = await fetch(`${API_BASE}/admin_stats.php`, {
+      const response = await apiFetch(`${API_BASE}/admin_stats.php`, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -191,9 +185,8 @@ const Dashboard = ({ user, token }) => {
     setError('');
     setShowUserDetailsModal(true);
     try {
-      const response = await fetch(`${API_BASE}/admin_user_details.php?user_id=${userId}`, {
+      const response = await apiFetch(`${API_BASE}/admin_user_details.php?user_id=${userId}`, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -227,11 +220,10 @@ const Dashboard = ({ user, token }) => {
     setEditUserError('');
     
     try {
-      const response = await fetch(`${API_BASE}/admin_update_user.php`, {
+      const response = await apiFetch(`${API_BASE}/admin_update_user.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           user_id: selectedUserDetails.user.id,
@@ -275,11 +267,10 @@ const Dashboard = ({ user, token }) => {
     const newRole = currentRole === 'admin' ? 'user' : 'admin';
     
     try {
-      const response = await fetch(`${API_BASE}/admin_update_role.php`, {
+      const response = await apiFetch(`${API_BASE}/admin_update_role.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ user_id: userId, role: newRole })
       });
@@ -311,11 +302,10 @@ const Dashboard = ({ user, token }) => {
     const newIsActive = !currentIsActive;
     
     try {
-      const response = await fetch(`${API_BASE}/admin_toggle_user.php`, {
+      const response = await apiFetch(`${API_BASE}/admin_toggle_user.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ user_id: userId, is_active: newIsActive })
       });
@@ -345,15 +335,14 @@ const Dashboard = ({ user, token }) => {
     setLoadingAuditLogs(true);
     setError('');
     try {
-      const url = new URL(`${API_BASE}/admin_audit_logs.php`);
+      const url = new URL(apiUrl(`${API_BASE}/admin_audit_logs.php`), window.location.origin);
       url.searchParams.append('page', auditLogsPage);
       url.searchParams.append('limit', 10);
       if (auditLogsActionFilter) {
         url.searchParams.append('action', auditLogsActionFilter);
       }
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -381,7 +370,7 @@ const Dashboard = ({ user, token }) => {
     setLoadingAdminNotifications(true);
     setError('');
     try {
-      const url = new URL(`${API_BASE}/admin_notifications.php`);
+      const url = new URL(apiUrl(`${API_BASE}/admin_notifications.php`), window.location.origin);
       url.searchParams.append('page', adminNotificationsPage);
       url.searchParams.append('limit', 20);
       if (adminNotificationsTypeFilter) {
@@ -390,9 +379,8 @@ const Dashboard = ({ user, token }) => {
       if (adminNotificationsUserIdFilter) {
         url.searchParams.append('user_id', adminNotificationsUserIdFilter);
       }
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
@@ -440,11 +428,10 @@ const Dashboard = ({ user, token }) => {
 
     setSendingNotif(true);
     try {
-      const response = await fetch(`${API_BASE}/admin_create_notification.php`, {
+      const response = await apiFetch(`${API_BASE}/admin_create_notification.php`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           user_id: parseInt(sendNotifForm.user_id),
