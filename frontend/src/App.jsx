@@ -6,6 +6,7 @@ import Login from "./components/Login";
 import Register from "./components/Register";
 import ForgotPassword from "./components/ForgotPassword";
 import Dashboard from "./components/Dashboard";
+import BrandLogo from "./components/BrandLogo";
 import "./App.css";
 import "./dashboard.css";
 
@@ -2430,15 +2431,7 @@ function App() {
         <div className="container header-content">
 
           <div className="logo">
-
-            <div className="logo-icon">
-              PDF
-            </div>
-
-            <span>
-              OnlinePDFPlatform
-            </span>
-
+            <BrandLogo height={34} />
           </div>
 
           <nav className="navigation">
@@ -5554,7 +5547,7 @@ function App() {
             <div className="section-heading">
 
               <span>
-                WHY ONLINEPDFPLATFORM?
+                WHY FILEAHOLIC?
               </span>
 
               <h2>
@@ -5658,7 +5651,7 @@ function App() {
             <div>
 
               <span>
-                ONLINEPDFPLATFORM
+                FILEAHOLIC
               </span>
 
               <h2>
@@ -5693,19 +5686,11 @@ function App() {
         <div className="container footer-content">
 
           <div className="logo">
-
-            <div className="logo-icon">
-              PDF
-            </div>
-
-            <span>
-              OnlinePDFPlatform
-            </span>
-
+            <BrandLogo height={28} />
           </div>
 
           <p>
-            (c) 2026 OnlinePDFPlatform.
+            © 2026 Fileaholic.
             All rights reserved.
           </p>
 

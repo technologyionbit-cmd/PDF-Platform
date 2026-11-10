@@ -1,10 +1,10 @@
-\# OnlinePDFPlatform
+\# Fileaholic
 
-> **Installation and configuration:** follow [SETUP.md](SETUP.md) (it supersedes the older notes below). Security architecture: [docs/SECURITY_NOTES.md](docs/SECURITY_NOTES.md). PDF engine notes: [docs/PDF_COMPATIBILITY.md](docs/PDF_COMPATIBILITY.md).
+> **Installation and configuration:** follow [SETUP.md](SETUP.md) (it supersedes the older notes below). Security architecture: [docs/SECURITY_NOTES.md](docs/SECURITY_NOTES.md). PDF engine notes: [docs/PDF_COMPATIBILITY.md](docs/PDF_COMPATIBILITY.md). Brand: [BRAND_GUIDELINES.md](BRAND_GUIDELINES.md).
 
 
 
-OnlinePDFPlatform is a web-based PDF processing platform that provides users with a collection of tools for creating, editing, converting, organizing, and managing PDF files.
+Fileaholic (formerly OnlinePDFPlatform) is a web-based PDF processing platform that provides users with a collection of tools for creating, editing, converting, organizing, and managing PDF files.
 
 
 

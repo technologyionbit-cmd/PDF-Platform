@@ -4,7 +4,7 @@
 
 body {
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--fh-font-sans);
   color: #172033;
   background: #ffffff;
 }
@@ -42,19 +42,6 @@ body {
   font-weight: 700;
 }
 
-.logo-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: #ef4444;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 800;
-}
-
 .navigation {
   display: flex;
   align-items: center;
@@ -67,7 +54,7 @@ body {
 }
 
 .navigation a:hover {
-  color: #ef4444;
+  color: var(--fh-color-primary);
 }
 
 .header-actions {
@@ -91,7 +78,7 @@ body {
 }
 
 .signup-btn {
-  background: #ef4444;
+  background: var(--fh-color-primary);
   color: white;
 }
 
@@ -100,7 +87,7 @@ body {
 .hero-section {
   padding: 90px 0 80px;
   background:
-    radial-gradient(circle at top left, #fff0f0, transparent 35%),
+    radial-gradient(circle at top left, var(--fh-color-primary-subtle), transparent 35%),
     #fafbfc;
 }
 
@@ -119,8 +106,8 @@ body {
   display: inline-block;
   padding: 8px 15px;
   border-radius: 30px;
-  background: #fff0f0;
-  color: #dc2626;
+  background: var(--fh-color-primary-subtle);
+  color: var(--fh-color-primary-hover);
   font-size: 13px;
   font-weight: 700;
   margin-bottom: 20px;
@@ -134,7 +121,7 @@ body {
 }
 
 .hero-text h1 span {
-  color: #ef4444;
+  color: var(--fh-color-primary);
 }
 
 .hero-text p {
@@ -161,8 +148,8 @@ body {
 
 .upload-box:hover,
 .upload-box.dragging {
-  border-color: #ef4444;
-  background: #fffafa;
+  border-color: var(--fh-color-primary);
+  background: var(--fh-color-primary-subtle);
 }
 
 .upload-icon {
@@ -170,8 +157,8 @@ body {
   height: 62px;
   margin: 0 auto 18px;
   border-radius: 16px;
-  background: #fff0f0;
-  color: #ef4444;
+  background: var(--fh-color-primary-subtle);
+  color: var(--fh-color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -192,14 +179,14 @@ body {
   border: none;
   border-radius: 9px;
   padding: 13px 25px;
-  background: #ef4444;
+  background: var(--fh-color-primary);
   color: white;
   font-weight: 700;
   font-size: 15px;
 }
 
 .upload-button:hover {
-  background: #dc2626;
+  background: var(--fh-color-primary-hover);
 }
 
 .upload-box small {
@@ -221,7 +208,7 @@ body {
 }
 
 .section-heading > span {
-  color: #ef4444;
+  color: var(--fh-color-primary);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -254,7 +241,7 @@ body {
 
 .tool-card:hover {
   transform: translateY(-6px);
-  border-color: #f2b1b1;
+  border-color: var(--fh-color-primary-border);
   box-shadow: 0 15px 35px rgba(20, 25, 40, 0.09);
 }
 
@@ -262,7 +249,7 @@ body {
   width: 50px;
   height: 50px;
   border-radius: 12px;
-  background: #fff1f1;
+  background: var(--fh-color-primary-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -284,7 +271,7 @@ body {
 .tool-button {
   border: none;
   background: transparent;
-  color: #ef4444;
+  color: var(--fh-color-primary);
   font-weight: 700;
 }
 
@@ -342,7 +329,7 @@ body {
 }
 
 .about-content span {
-  color: #ef4444;
+  color: var(--fh-color-primary);
   font-size: 12px;
   font-weight: 800;
 }
@@ -491,15 +478,15 @@ body {
 }
 
 .tool-btn.active {
-  background: #ef4444;
+  background: var(--fh-color-primary);
   color: white;
-  border-color: #ef4444;
+  border-color: var(--fh-color-primary);
 }
 
 .action-btn {
-  background: #fef2f2;
-  color: #ef4444;
-  border-color: #fca5a5;
+  background: var(--fh-color-primary-subtle);
+  color: var(--fh-color-primary);
+  border-color: var(--fh-color-primary-border);
 }
 
 .cancel-btn {
@@ -508,13 +495,13 @@ body {
 }
 
 .export-btn {
-  background: #10b981;
+  background: var(--fh-color-success);
   color: white;
   border: none;
 }
 
 .export-btn:hover {
-  background: #059669;
+  background: var(--fh-color-success-hover);
 }
 
 .editor-pagination {
@@ -555,8 +542,8 @@ body {
 
 .editor-message {
   padding: 12px;
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--fh-color-info-subtle);
+  color: var(--fh-color-primary-hover);
   border-radius: 6px;
   margin-bottom: 15px;
   width: 100%;
@@ -565,8 +552,8 @@ body {
 
 .editor-error {
   padding: 12px;
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--fh-color-error-subtle);
+  color: var(--fh-color-error);
   border-radius: 6px;
   margin-bottom: 15px;
   width: 100%;
@@ -579,7 +566,7 @@ body {
 
 .download-btn {
   display: inline-block;
-  background: #ef4444;
+  background: var(--fh-color-primary);
   color: white;
   padding: 10px 20px;
   border-radius: 6px;

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fileaholic – brand sheet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Preview of every logo variant. Open directly in a browser (file://) after running build-brand.mjs. -->
+<style>
+  @font-face { font-family: 'Inter'; src: url('../../frontend/src/assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'IBM Plex Sans Arabic'; src: url('../../frontend/src/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'IBM Plex Sans Arabic'; src: url('../../frontend/src/assets/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2') format('woff2'); font-weight: 700; }
+  body { margin: 0; font-family: 'Inter', 'IBM Plex Sans Arabic', system-ui, sans-serif; color: #0E1330; background: #F5F6FB; }
+  section { padding: 28px 32px; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #4B5470; margin: 0 0 16px; font-weight: 600; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
+  .card { background: #fff; border: 1px solid #DFE3EE; border-radius: 14px; padding: 24px; display: flex; align-items: center; justify-content: center; }
+  .card.dark { background: #0A0E1F; border-color: #2A3152; }
+  .label { font-size: 11px; color: #636B88; margin-top: 8px; text-align: center; }
+  .dark .label { color: #8C93AF; }
+  .sizes img { display: block; }
+  .swatch { width: 132px; border-radius: 12px; overflow: hidden; border: 1px solid #DFE3EE; background: #fff; font-size: 11px; }
+  .swatch div:first-child { height: 56px; }
+  .swatch div:last-child { padding: 8px; line-height: 1.4; }
+  .type p { margin: 6px 0; }
+</style>
+</head>
+<body>
+<section>
+  <h2>Primary · horizontal · compact (light / dark)</h2>
+  <div class="row">
+    <div><div class="card"><img src="../logo/fileaholic-logo-primary-light.svg" height="150"></div><div class="label">Primary (stacked) – light</div></div>
+    <div><div class="card dark"><img src="../logo/fileaholic-logo-primary-dark.svg" height="150"></div><div class="label">Primary (stacked) – dark</div></div>
+    <div><div class="card"><img src="../logo/fileaholic-logo-horizontal-light.svg" height="56"></div><div class="label">Horizontal – light</div></div>
+    <div><div class="card dark"><img src="../logo/fileaholic-logo-horizontal-dark.svg" height="56"></div><div class="label">Horizontal – dark</div></div>
+  </div>
+</section>
+<section>
+  <h2>Compact · icon · app icon · mono</h2>
+  <div class="row">
+    <div><div class="card"><img src="../logo/fileaholic-logo-compact-light.svg" height="32"></div><div class="label">Compact – light (32 px)</div></div>
+    <div><div class="card dark"><img src="../logo/fileaholic-logo-compact-dark.svg" height="32"></div><div class="label">Compact – dark (32 px)</div></div>
+    <div><div class="card"><img src="../logo/fileaholic-icon-light.svg" height="72"></div><div class="label">Icon – light</div></div>
+    <div><div class="card dark"><img src="../logo/fileaholic-icon-dark.svg" height="72"></div><div class="label">Icon – dark</div></div>
+    <div><div class="card"><img src="../app-icon/fileaholic-app-icon.svg" height="96"></div><div class="label">App icon</div></div>
+    <div><div class="card"><img src="../app-icon/fileaholic-app-icon-maskable.svg" height="96" style="border-radius:50%"></div><div class="label">Maskable (circle crop)</div></div>
+    <div><div class="card"><img src="../logo/fileaholic-logo-horizontal-mono-black.svg" height="40"></div><div class="label">Mono black</div></div>
+    <div><div class="card dark"><img src="../logo/fileaholic-logo-horizontal-mono-white.svg" height="40"></div><div class="label">Mono white</div></div>
+  </div>
+</section>
+<section class="sizes">
+  <h2>Small sizes (actual pixels)</h2>
+  <div class="row">
+    <div class="card"><div class="row" style="gap:14px;align-items:flex-end">
+      <img src="../app-icon/favicon.svg" width="16"><img src="../app-icon/favicon.svg" width="24"><img src="../app-icon/favicon.svg" width="32"><img src="../app-icon/favicon.svg" width="48">
+      <img src="../logo/fileaholic-icon-light.svg" width="16"><img src="../logo/fileaholic-icon-light.svg" width="24"><img src="../logo/fileaholic-icon-light.svg" width="32">
+    </div></div>
+    <div class="card"><div class="row" style="gap:18px;align-items:center"><img src="../logo/fileaholic-logo-horizontal-light.svg" height="20"><img src="../logo/fileaholic-logo-horizontal-light.svg" height="28"><img src="../logo/fileaholic-logo-compact-light.svg" height="20"></div></div>
+    <div class="card dark"><div class="row" style="gap:18px;align-items:center"><img src="../logo/fileaholic-logo-horizontal-dark.svg" height="20"><img src="../logo/fileaholic-logo-compact-dark.svg" height="20"><img src="../app-icon/favicon.svg" width="16"></div></div>
+  </div>
+</section>
+<section>
+  <h2>Colour</h2>
+  <div class="row">
+    <div class="swatch"><div style="background:#4A3AFF"></div><div><b>Folio Indigo</b><br>#4A3AFF · primary</div></div>
+    <div class="swatch"><div style="background:#0E1330"></div><div><b>Ink</b><br>#0E1330 · secondary</div></div>
+    <div class="swatch"><div style="background:#12D6B0"></div><div><b>Flow Mint</b><br>#12D6B0 · accent</div></div>
+    <div class="swatch"><div style="background:#8C82FF"></div><div><b>Indigo Light</b><br>#8C82FF · dark-theme primary</div></div>
+    <div class="swatch"><div style="background:#F5F6FB"></div><div><b>Paper</b><br>#F5F6FB · bg secondary</div></div>
+    <div class="swatch"><div style="background:#0A0E1F"></div><div><b>Night</b><br>#0A0E1F · dark bg</div></div>
+    <div class="swatch"><div style="background:#0E7C4F"></div><div>Success #0E7C4F</div></div>
+    <div class="swatch"><div style="background:#9A5B00"></div><div>Warning #9A5B00</div></div>
+    <div class="swatch"><div style="background:#C8253A"></div><div>Error #C8253A</div></div>
+  </div>
+</section>
+<section class="type">
+  <h2>Typography</h2>
+  <p style="font-size:34px;font-weight:700;letter-spacing:-0.02em">Every PDF tool you need, in one place.</p>
+  <p style="font-size:16px;color:#4B5470">Fusionnez, divisez et compressez vos PDF en quelques secondes. · Une, divide y comprime tus PDF en segundos.</p>
+  <p dir="rtl" lang="ar" style="font-size:30px;font-weight:700">كل أدوات PDF التي تحتاجها في مكان واحد</p>
+  <p dir="rtl" lang="ar" style="font-size:16px;color:#4B5470">ادمج ملفات PDF وقسّمها واضغطها خلال ثوانٍ — بسرعة وأمان.</p>
+</section>
+</body>
+</html>

@@ -32,7 +32,7 @@ function fh_mail_transport(): string
 
 function fh_app_name(): string
 {
-    return (string)fh_env('APP_NAME', 'Online PDF Platform');
+    return (string)fh_env('APP_NAME', 'Fileaholic');
 }
 
 /** Send a message. Returns true when it was handed to the transport. Never throws. */

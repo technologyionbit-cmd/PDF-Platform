@@ -181,5 +181,5 @@ Firebase for the Google provider.
    "Forgot password" and receive the reset code. Check headers for DKIM=pass.
    Optional: set `APP_NAME` for the e-mail signature.
 
-E-mail wording and branding are unchanged (placeholder "Online PDF Platform");
-that belongs to the branding phase.
+E-mails are signed with `APP_NAME` (default "Fileaholic", Task 1). The e-mail
+layout itself has not been redesigned yet.

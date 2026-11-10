@@ -1,0 +1,155 @@
+/*
+ * Fileaholic design tokens (CSS custom properties).
+ * Source of truth: brand/tokens/brand-tokens.json – keep values in sync.
+ * Guidelines: BRAND_GUIDELINES.md
+ *
+ * Light theme is the default. The dark theme is defined but opt-in
+ * (<html data-theme="dark">) until the UI redesign (Task 2) makes every screen
+ * token-based; enabling it earlier would give half-dark screens.
+ */
+:root {
+  /* Brand */
+  --fh-brand-indigo: #4A3AFF;
+  --fh-brand-ink: #0E1330;
+  --fh-brand-mint: #12D6B0;
+
+  /* Backgrounds & surfaces */
+  --fh-color-bg: #FFFFFF;
+  --fh-color-bg-secondary: #F5F6FB;
+  --fh-color-surface: #FFFFFF;
+  --fh-color-surface-raised: #FFFFFF;
+  --fh-color-surface-sunken: #EEF0F7;
+
+  /* Text */
+  --fh-color-text: #0E1330;
+  --fh-color-text-secondary: #4B5470;
+  --fh-color-text-tertiary: #636B88;
+  --fh-color-text-on-primary: #FFFFFF;
+
+  /* Borders */
+  --fh-color-border: #DFE3EE;
+  --fh-color-border-strong: #858CA6;
+
+  /* Primary (Folio Indigo) */
+  --fh-color-primary: #4A3AFF;
+  --fh-color-primary-hover: #3C2DE6;
+  --fh-color-primary-active: #3022C4;
+  --fh-color-primary-subtle: #EEEDFF;
+  --fh-color-primary-border: #C9C4FF;
+  --fh-color-primary-disabled: #B9B3FF;
+
+  /* Accent (Flow Mint) – decorative on light backgrounds; use accent-strong for text */
+  --fh-color-accent: #12D6B0;
+  --fh-color-accent-strong: #077A66;
+
+  /* Status */
+  --fh-color-success: #0E7C4F;
+  --fh-color-success-hover: #0A6340;
+  --fh-color-success-subtle: #E6F6EE;
+  --fh-color-warning: #9A5B00;
+  --fh-color-warning-subtle: #FDF3E1;
+  --fh-color-error: #C8253A;
+  --fh-color-error-subtle: #FDECEE;
+  --fh-color-info: var(--fh-color-primary);
+  --fh-color-info-subtle: var(--fh-color-primary-subtle);
+
+  /* Focus */
+  --fh-focus-ring: 0 0 0 3px rgba(74, 58, 255, 0.28);
+
+  /* Typography */
+  --fh-font-sans: 'Inter', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', Arial, sans-serif;
+  --fh-font-arabic: 'IBM Plex Sans Arabic', 'Inter', system-ui, 'Segoe UI', 'Noto Sans Arabic', Tahoma, sans-serif;
+  --fh-font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  --fh-text-display: 3rem;      /* 48px – hero */
+  --fh-text-h1: 2.25rem;        /* 36px */
+  --fh-text-h2: 1.75rem;        /* 28px */
+  --fh-text-h3: 1.25rem;        /* 20px */
+  --fh-text-body-lg: 1.125rem;  /* 18px */
+  --fh-text-body: 1rem;         /* 16px */
+  --fh-text-small: 0.875rem;    /* 14px – labels, nav, buttons */
+  --fh-text-xs: 0.75rem;        /* 12px – captions, legal */
+
+  --fh-weight-regular: 400;
+  --fh-weight-medium: 500;
+  --fh-weight-semibold: 600;
+  --fh-weight-bold: 700;
+
+  --fh-leading-tight: 1.2;      /* headings */
+  --fh-leading-normal: 1.5;     /* body (Latin) */
+  --fh-leading-arabic: 1.7;     /* body (Arabic needs more room for marks) */
+  --fh-tracking-tight: -0.02em; /* Latin headings only – never on Arabic */
+
+  /* Spacing (4px base) */
+  --fh-space-1: 4px;
+  --fh-space-2: 8px;
+  --fh-space-3: 12px;
+  --fh-space-4: 16px;
+  --fh-space-5: 20px;
+  --fh-space-6: 24px;
+  --fh-space-8: 32px;
+  --fh-space-10: 40px;
+  --fh-space-12: 48px;
+  --fh-space-16: 64px;
+
+  /* Radius & elevation */
+  --fh-radius-sm: 6px;
+  --fh-radius-md: 10px;
+  --fh-radius-lg: 14px;
+  --fh-radius-xl: 20px;
+  --fh-radius-pill: 999px;
+  --fh-shadow-sm: 0 1px 2px rgba(14, 19, 48, 0.06);
+  --fh-shadow-md: 0 4px 12px rgba(14, 19, 48, 0.08);
+  --fh-shadow-lg: 0 12px 32px rgba(14, 19, 48, 0.12);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --fh-color-bg: #0A0E1F;
+  --fh-color-bg-secondary: #10152B;
+  --fh-color-surface: #161C36;
+  --fh-color-surface-raised: #1D2443;
+  --fh-color-surface-sunken: #0D1226;
+
+  --fh-color-text: #F1F3FA;
+  --fh-color-text-secondary: #B4BAD3;
+  --fh-color-text-tertiary: #8C93AF;
+  --fh-color-text-on-primary: #0A0E1F;
+
+  --fh-color-border: #2A3152;
+  --fh-color-border-strong: #6B739A;
+
+  --fh-color-primary: #8C82FF;
+  --fh-color-primary-hover: #A39BFF;
+  --fh-color-primary-active: #B8B2FF;
+  --fh-color-primary-subtle: #1F1F4A;
+  --fh-color-primary-border: #3D3A86;
+  --fh-color-primary-disabled: #3A3670;
+
+  --fh-color-accent: #12D6B0;
+  --fh-color-accent-strong: #2FE0BE;
+
+  --fh-color-success: #3DD68C;
+  --fh-color-success-hover: #5FE0A2;
+  --fh-color-success-subtle: #0F2A20;
+  --fh-color-warning: #F5B840;
+  --fh-color-warning-subtle: #2D2210;
+  --fh-color-error: #FF7A88;
+  --fh-color-error-subtle: #33151C;
+
+  --fh-focus-ring: 0 0 0 3px rgba(163, 155, 255, 0.4);
+  --fh-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --fh-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --fh-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+/* Arabic (and future RTL languages): Arabic-first font stack, taller line height,
+   no negative letter-spacing (it breaks cursive joining). */
+:lang(ar) {
+  font-family: var(--fh-font-arabic);
+  line-height: var(--fh-leading-arabic);
+  letter-spacing: 0 !important;
+}

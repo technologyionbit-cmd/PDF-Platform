@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fileaholic – incorrect logo usage</title>
+<style>
+ @font-face { font-family: 'Inter'; src: url('../../frontend/src/assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+ body { margin: 0; padding: 28px; font-family: 'Inter', system-ui, sans-serif; background: #F5F6FB; color: #0E1330; }
+ h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #4B5470; margin: 0 0 16px; }
+ .grid { display: grid; grid-template-columns: repeat(4, 260px); gap: 20px; }
+ .cell { background: #fff; border: 1px solid #DFE3EE; border-radius: 14px; overflow: hidden; }
+ .art { height: 110px; display: flex; align-items: center; justify-content: center; position: relative; }
+ .art::after { content: '✕'; position: absolute; top: 8px; right: 10px; color: #C8253A; font-weight: 700; }
+ .cap { padding: 10px 12px; font-size: 12px; border-top: 1px solid #DFE3EE; }
+</style></head><body>
+<h2>Do not</h2>
+<div class="grid">
+ <div class="cell"><div class="art"><img src="stretched-example.svg" style="height:30px;width:250px"></div><div class="cap">Stretch or squash the logo</div></div>
+ <div class="cell"><div class="art"><img src="../logo/fileaholic-logo-horizontal-light.svg" style="height:40px;transform:rotate(-12deg)"></div><div class="cap">Rotate or skew it</div></div>
+ <div class="cell"><div class="art"><img src="../logo/fileaholic-logo-horizontal-light.svg" style="height:40px;filter:hue-rotate(150deg)"></div><div class="cap">Recolour it outside the palette</div></div>
+ <div class="cell"><div class="art" style="background:#4B5470"><img src="../logo/fileaholic-logo-horizontal-light.svg" style="height:40px"></div><div class="cap">Place the light version on dark or busy backgrounds</div></div>
+ <div class="cell"><div class="art"><img src="../logo/fileaholic-logo-horizontal-light.svg" style="height:40px;filter:drop-shadow(4px 4px 3px rgba(0,0,0,.5))"></div><div class="cap">Add shadows, glows, outlines or effects</div></div>
+ <div class="cell"><div class="art"><span style="display:flex;align-items:center;gap:6px"><img src="../logo/fileaholic-icon-light.svg" style="height:44px"><span style="font:italic 400 26px Georgia,serif">FileAholic</span></span></div><div class="cap">Retype the wordmark in another font or casing</div></div>
+ <div class="cell"><div class="art"><span style="display:flex;align-items:center;gap:48px"><img src="../logo/fileaholic-icon-light.svg" style="height:38px"><img src="../logo/fileaholic-wordmark-light.svg" style="height:26px"></span></div><div class="cap">Change the spacing or arrangement of icon and wordmark</div></div>
+ <div class="cell"><div class="art"><img src="../logo/fileaholic-logo-horizontal-light.svg" style="height:11px"></div><div class="cap">Use below the minimum size (20 px tall)</div></div>
+</div>
+</body></html>

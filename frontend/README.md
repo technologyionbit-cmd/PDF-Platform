@@ -1,16 +1,22 @@
-# React + Vite
+# Fileaholic – frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite single-page app for Fileaholic. Setup, configuration and the
+API proxy are documented in the repository's [SETUP.md](../SETUP.md).
 
-Currently, two official plugins are available:
+```bash
+npm ci
+npm run dev     # http://localhost:5173 (proxies /api to the PHP backend)
+npm run build   # production build in dist/
+npm run lint
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Brand
 
-## React Compiler
+- Design tokens (colours, fonts, spacing): `src/styles/tokens.css`
+- Brand fonts (self-hosted): `src/styles/fonts.css`, files in `src/assets/fonts/`
+- Logos used by the app: `src/assets/brand/`, rendered with `src/components/BrandLogo.jsx`
+- Favicons, app icons and web manifest: `public/`
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+All of these are generated from or documented in the brand kit in `/brand`.
+See [BRAND_GUIDELINES.md](../BRAND_GUIDELINES.md). Do not hardcode brand colours;
+use the `--fh-*` tokens.
