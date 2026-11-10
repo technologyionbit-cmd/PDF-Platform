@@ -1,9 +1,7 @@
 <?php
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+require_once __DIR__ . '/../config/bootstrap.php';
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -29,6 +27,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 
@@ -204,7 +204,7 @@ try {
     // UPLOAD DIRECTORY
     // =====================================================
 
-    $uploadsDir = dirname(__DIR__) . '/uploads';
+    $uploadsDir = fh_storage_dir('files');
 
     if (!is_dir($uploadsDir)) {
 
@@ -257,7 +257,7 @@ try {
 
         $pdf = new \setasign\Fpdi\Fpdi();
 
-        $totalPages = $pdf->setSourceFile(
+        $totalPages = fh_fpdi_set_source($pdf, 
             $tempInput
         );
 
@@ -376,8 +376,7 @@ try {
     // =====================================================
 
     $downloadUrl =
-        'http://localhost/OnlinePDFPlatform/backend/uploads/' .
-        rawurlencode($outputName);
+        fh_download_url($outputName);
 
     // =====================================================
     // SUCCESS RESPONSE
@@ -410,6 +409,6 @@ try {
 
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 }

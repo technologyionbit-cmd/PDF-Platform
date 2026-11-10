@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 try {
@@ -96,7 +98,7 @@ try {
         $margins[$marginName] = $margin;
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -111,7 +113,7 @@ try {
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $totalPages = $pdf->setSourceFile($temporaryFile);
+    $totalPages = fh_fpdi_set_source($pdf, $temporaryFile);
 
     for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
         $templateId = $pdf->importPage($pageNumber);
@@ -145,15 +147,25 @@ try {
         throw new RuntimeException('The cropped PDF could not be created.');
     }
 
+    // Register the output so the authenticated download endpoint can serve it.
+    $croppedName = preg_replace('/\.pdf$/i', '', fh_sanitize_filename((string)($_FILES['file']['name'] ?? 'document.pdf'))) . '_cropped.pdf';
+    $fileId = registerProcessedFile($pdo, $user['id'], $croppedName, $outputName, $outputPath, 'application/pdf');
+    if (!$fileId) {
+        throw new RuntimeException('The cropped PDF could not be stored.');
+    }
+    if ($jobId) {
+        associateJobFile($pdo, $jobId, $fileId, 'output');
+    }
+
         if ($jobId) {
         updateJobStatus($pdo, $jobId, 'completed');
     }
 
     echo json_encode([
+        'success' => true,
         'message' => 'PDF cropped successfully!',
         'download_url' =>
-            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
-            rawurlencode($outputName),
+            fh_download_url($outputName),
         'download_text' => 'Download Cropped PDF'
     ]);
 } catch (Throwable $e) {
@@ -167,6 +179,6 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 }

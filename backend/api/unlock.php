@@ -4,10 +4,8 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth_middleware.php';
 require_once __DIR__ . '/processing_helper.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+require_once __DIR__ . '/../config/bootstrap.php';
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -29,6 +27,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 try {
@@ -69,13 +69,13 @@ try {
         throw new RuntimeException('Please enter the PDF password.');
     }
 
-    $ghostscript = 'C:\\Program Files\\gs\\gs10.07.1\\bin\\gswin64c.exe';
+    $ghostscript = fh_ghostscript_path();
 
     if (!file_exists($ghostscript)) {
         throw new RuntimeException('Ghostscript was not found.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -128,7 +128,7 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
@@ -136,8 +136,7 @@ try {
         'success' => true,
         'message' => 'PDF unlocked successfully!',
         'download_url' =>
-            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
-            rawurlencode($outputName),
+            fh_download_url($outputName),
         'download_text' => 'Download Unlocked PDF'
     ]);
 } catch (Throwable $e) {
@@ -152,6 +151,6 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 }

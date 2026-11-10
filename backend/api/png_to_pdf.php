@@ -19,6 +19,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['files' => 'png']);
+
 
 $originalName = 'images_to.pdf';
 if (isset($_FILES["files"]["name"]) && is_array($_FILES["files"]["name"]) && count($_FILES["files"]["name"]) > 0) {
@@ -40,7 +42,7 @@ if (!isset($_FILES["files"])) {
     exit;
 }
 
-$uploadDir = __DIR__ . "/../uploads/";
+$uploadDir = fh_storage_dir('files') . '/';
 
 if (!is_dir($uploadDir)) {
     mkdir($uploadDir, 0777, true);
@@ -243,13 +245,12 @@ if ($fileId && $jobId) {
 }
 
 if ($jobId) {
-    $downloadUrlTemp = "http://localhost/OnlinePDFPlatform/backend/uploads/" . $outputName;
+    $downloadUrlTemp = fh_download_url($outputName);
     updateJobStatus($pdo, $jobId, 'completed', $downloadUrlTemp);
 }
 
 $downloadUrl =
-    "http://localhost/OnlinePDFPlatform/backend/uploads/" .
-    $outputName;
+    fh_download_url($outputName);
 
 echo json_encode([
     "success" => true,

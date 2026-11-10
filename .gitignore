@@ -4,7 +4,12 @@ dist/
 .env.*
 !.env.example
 
+# Private storage and legacy uploads: keep only the protection files
+backend/storage/*/*
+!backend/storage/*/.gitkeep
 backend/uploads/*
+!backend/uploads/.htaccess
+!backend/uploads/web.config
 backend/temp/*
 backend/output/*
 
@@ -18,6 +23,6 @@ Thumbs.db
 
 backend/vendor/
 
-backend/config/database.php
-
+# Legacy credential files (configuration now lives in backend/.env)
 backend/firebase_service/firebase_credentials.json
+backend/firebase_service/vendor/

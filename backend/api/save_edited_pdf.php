@@ -34,6 +34,8 @@ $outputFile = null;
 $jobId = null;
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 try {
     $jobId = createProcessingJob($pdo, $user['id'], 'edit_pdf', 'Edit PDF');
 } catch (Throwable $e) {
@@ -54,7 +56,7 @@ try {
         throw new RuntimeException("Only valid PDF files are supported.");
     }
 
-    $uploadDirectory = __DIR__ . "/../uploads/";
+    $uploadDirectory = fh_storage_dir('files') . '/';
 
     if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0777, true)) {
         throw new RuntimeException("Unable to create the upload directory.");
@@ -85,7 +87,7 @@ try {
     respond(
         true,
         "Edited PDF saved successfully!",
-        "http://localhost/OnlinePDFPlatform/backend/uploads/" . $fileName,
+        fh_download_url($fileName),
         $fileName
     );
 } catch (Throwable $exception) {
@@ -94,8 +96,8 @@ try {
     }
 
     if ($jobId) {
-        updateJobStatus($pdo, $jobId, 'failed', $exception->getMessage());
+        updateJobStatus($pdo, $jobId, 'failed', fh_public_error($exception));
     }
 
-    respond(false, $exception->getMessage(), null, null, 500);
+    respond(false, fh_public_error($exception), null, null, 500);
 }

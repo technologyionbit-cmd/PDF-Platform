@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/config/bootstrap.php';
 
 function getToolIdBySlug($pdo, $slug) {
     $stmt = $pdo->prepare("SELECT id FROM tools WHERE slug = :slug AND is_active = 1");
@@ -63,7 +64,15 @@ function updateJobStatus($pdo, $jobId, $status, $errorMessage = null) {
     ];
     
     $query = "UPDATE processing_jobs SET status = :status";
-    
+
+    // Some legacy callers pass the download URL as 3rd argument on success; only
+    // failures carry an error message, and it is stripped of server paths.
+    if ($status !== 'failed') {
+        $errorMessage = null;
+    } elseif ($errorMessage !== null) {
+        $errorMessage = substr(fh_strip_paths((string)$errorMessage), 0, 500);
+    }
+
     if ($errorMessage !== null) {
         $query .= ", error_message = :error_message";
         $params['error_message'] = $errorMessage;
@@ -125,6 +134,9 @@ function associateJobFile($pdo, $jobId, $fileId, $fileRole) {
 function registerProcessedFile($pdo, $userId, $originalName, $storedName, $filePath, $mimeType) {
     try {
         $fileSize = file_exists($filePath) ? filesize($filePath) : 0;
+        $originalName = fh_sanitize_filename((string)$originalName, (string)$storedName);
+        // Never persist absolute server paths; downloads resolve files by stored_name.
+        $filePath = 'files/' . basename((string)$storedName);
         $stmt = $pdo->prepare("
             INSERT INTO files (user_id, original_name, stored_name, file_path, mime_type, file_size)
             VALUES (:user_id, :original_name, :stored_name, :file_path, :mime_type, :file_size)

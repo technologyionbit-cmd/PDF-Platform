@@ -23,6 +23,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'pdf']);
+
 
 try {
     $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-powerpoint', 'PDF to PowerPoint');
@@ -77,13 +79,13 @@ try {
         throw new RuntimeException('The uploaded file is not a valid PDF.');
     }
 
-    $ghostscript = 'C:\\Program Files\\gs\\gs10.07.1\\bin\\gswin64c.exe';
+    $ghostscript = fh_ghostscript_path();
 
     if (!is_file($ghostscript)) {
         throw new RuntimeException('Ghostscript was not found.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -202,14 +204,14 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
     echo json_encode([
         'success' => true,
         'message' => 'Converted ' . count($renderedFiles) . ' PDF page(s) into PowerPoint slides.',
-        'download_url' => 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName),
+        'download_url' => fh_download_url($outputName),
         'download_text' => 'Download PowerPoint File'
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
@@ -218,13 +220,13 @@ try {
     }
 
     if ($jobId) {
-        updateJobStatus($pdo, $jobId, 'failed', $e instanceof RuntimeException ? $e->getMessage() : 'Unable to convert the PDF to PowerPoint.');
+        updateJobStatus($pdo, $jobId, 'failed', $e instanceof RuntimeException ? fh_public_error($e) : 'Unable to convert the PDF to PowerPoint.');
     }
 
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e instanceof RuntimeException ? $e->getMessage() : 'Unable to convert the PDF to PowerPoint.'
+        'message' => $e instanceof RuntimeException ? fh_public_error($e) : 'Unable to convert the PDF to PowerPoint.'
     ], JSON_UNESCAPED_UNICODE);
 } finally {
     if ($temporaryInput !== null && file_exists($temporaryInput)) {

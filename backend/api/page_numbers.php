@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 try {
@@ -83,7 +85,7 @@ try {
         throw new RuntimeException('Invalid page number position.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -98,7 +100,10 @@ try {
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $totalPages = $pdf->setSourceFile($temporaryFile);
+    // The label sits inside FPDF's default 2 cm auto-break zone; without this every
+    // page number spilled onto an extra blank page (pages were doubled).
+    $pdf->SetAutoPageBreak(false);
+    $totalPages = fh_fpdi_set_source($pdf, $temporaryFile);
     $bottomMargin = 12;
     $textHeight = 8;
 
@@ -156,7 +161,7 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
@@ -164,8 +169,7 @@ try {
         'success' => true,
         'message' => 'Page numbers added successfully!',
         'download_url' =>
-            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
-            rawurlencode($outputName),
+            fh_download_url($outputName),
         'download_text' => 'Download Numbered PDF'
     ]);
 } catch (Throwable $e) {
@@ -179,6 +183,6 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 }

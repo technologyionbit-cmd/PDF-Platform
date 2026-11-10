@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf', 'pdf_file' => 'pdf', 'signature_file' => 'image']);
+
 
 $jobId = null;
 try {
@@ -197,7 +199,7 @@ try {
         $imagePath = $temporaryImage;
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -212,7 +214,7 @@ try {
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $totalPages = $pdf->setSourceFile($pdfTemporaryFile);
+    $totalPages = fh_fpdi_set_source($pdf, $pdfTemporaryFile);
 
     if ($pageNumber > $totalPages) {
         throw new RuntimeException("Page number cannot exceed {$totalPages}.");
@@ -294,7 +296,7 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
@@ -302,8 +304,7 @@ try {
         'success' => true,
         'message' => 'Visual signature added successfully!',
         'download_url' =>
-            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
-            rawurlencode($outputName),
+            fh_download_url($outputName),
         'download_text' => 'Download Signed PDF'
     ]);
 } catch (Throwable $e) {
@@ -317,7 +318,7 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 } finally {
     if ($temporaryImage !== null && file_exists($temporaryImage)) {

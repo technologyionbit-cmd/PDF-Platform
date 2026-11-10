@@ -28,6 +28,8 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $outputFile = null;
 $jobId = null;
@@ -74,7 +76,7 @@ try {
         respond(false, "Please enter a valid page range.", null, 400);
     }
 
-    $uploadDirectory = __DIR__ . "/../uploads/";
+    $uploadDirectory = fh_storage_dir('files') . '/';
 
     if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0777, true)) {
         throw new RuntimeException("Unable to create the upload directory.");
@@ -83,7 +85,7 @@ try {
     require_once __DIR__ . "/../vendor/autoload.php";
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $pageCount = $pdf->setSourceFile($temporaryFile);
+    $pageCount = fh_fpdi_set_source($pdf, $temporaryFile);
 
     if ($endPage > $pageCount) {
         respond(
@@ -121,14 +123,14 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($fileName);
+        $downloadUrl = fh_download_url($fileName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
     respond(
         true,
         "PDF split successfully!",
-        "http://localhost/OnlinePDFPlatform/backend/uploads/" . $fileName
+        fh_download_url($fileName)
     );
 } catch (Throwable $exception) {
     if ($outputFile !== null && is_file($outputFile)) {
@@ -136,8 +138,8 @@ try {
     }
 
     if ($jobId) {
-        updateJobStatus($pdo, $jobId, 'failed', $exception->getMessage());
+        updateJobStatus($pdo, $jobId, 'failed', fh_public_error($exception));
     }
 
-    respond(false, $exception->getMessage(), null, 500);
+    respond(false, fh_public_error($exception), null, 500);
 }

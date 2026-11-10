@@ -1,5 +1,5 @@
 <?php
-ini_set('display_errors', 0);
+require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/auth_middleware.php";
 setCorsHeaders();
 
@@ -7,55 +7,51 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     respondJson(false, "Only POST requests are allowed.", null, 405);
 }
 
-require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/mail.php";
 
-$email = trim($_POST['email'] ?? '');
+$email = strtolower(trim((string)($_POST['email'] ?? '')));
 
-if (empty($email)) {
+if ($email === '') {
     respondJson(false, "Email is required.", null, 400);
 }
 
+fh_rate_limit($pdo, 'resend_ip', fh_client_ip(), fh_env_int('RESEND_MAX_PER_IP_HOUR', 10), 3600);
+fh_rate_limit($pdo, 'resend_email', $email, fh_env_int('RESEND_MAX_PER_EMAIL_HOUR', 5), 3600);
+
+// Same answer whether or not the account exists (no account enumeration).
+$generic = "If an unverified account exists for this email, a new verification code has been sent.";
+
 try {
-    $stmt = $pdo->prepare("SELECT id, name, email_verified, verification_expires_at FROM users WHERE email = :email");
+    $stmt = $pdo->prepare("SELECT id, name, email_verified, verification_sent_at FROM users WHERE email = :email");
     $stmt->execute([':email' => $email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user) {
-        respondJson(false, "User not found.", null, 404);
+    if (!$user || (int)$user['email_verified'] === 1) {
+        respondJson(true, $generic, null, 200);
     }
-    
-    if ($user['email_verified']) {
-        respondJson(false, "Email is already verified.", null, 400);
+
+    $cooldown = fh_env_int('RESEND_COOLDOWN_SECONDS', 60);
+    if (!empty($user['verification_sent_at']) && time() - strtotime((string)$user['verification_sent_at']) < $cooldown) {
+        $wait = $cooldown - (time() - strtotime((string)$user['verification_sent_at']));
+        header('Retry-After: ' . max(1, $wait));
+        respondJson(false, "Please wait {$wait} seconds before requesting a new code.", ["retry_after" => $wait], 429);
     }
-    
-    // Basic rate limiting: prevent resend if it was sent less than 1 minute ago
-    if (!empty($user['verification_expires_at'])) {
-        $expiresTime = strtotime($user['verification_expires_at']);
-        $now = time();
-        // If it was sent 1 min ago, expiresTime is now + 9 mins
-        if (($expiresTime - $now) > (9 * 60)) {
-            respondJson(false, "Please wait before requesting a new code.", null, 429);
-        }
-    }
-    
-    $verificationCode = sprintf("%06d", random_int(100000, 999999));
-    $hashedCode = password_hash($verificationCode, PASSWORD_DEFAULT);
-    $expiresAt = date('Y-m-d H:i:s', strtotime('+10 minutes'));
-    
-    $updateStmt = $pdo->prepare("UPDATE users SET verification_code = :vcode, verification_expires_at = :vexpires WHERE id = :id");
+
+    $verificationCode = sprintf("%06d", random_int(0, 999999));
+    $expiresAt = date('Y-m-d H:i:s', time() + fh_env_int('VERIFICATION_CODE_TTL_MINUTES', 10) * 60);
+
+    $updateStmt = $pdo->prepare("UPDATE users SET verification_code = :vcode, verification_expires_at = :vexpires, verification_attempts = 0, verification_sent_at = NOW() WHERE id = :id");
     $updateStmt->execute([
-        ':vcode' => $hashedCode,
+        ':vcode' => password_hash($verificationCode, PASSWORD_DEFAULT),
         ':vexpires' => $expiresAt,
-        ':id' => $user['id']
+        ':id' => $user['id'],
     ]);
-    
-    if (sendVerificationEmail($email, $user['name'], $verificationCode)) {
-        respondJson(true, "A new verification code has been sent to your email.", null, 200);
-    } else {
-        respondJson(false, "Failed to send the verification email.", null, 500);
+
+    if (!sendVerificationEmail($email, $user['name'], $verificationCode)) {
+        respondJson(false, "The verification email could not be sent right now. Please try again later.", ["email_sent" => false], 503);
     }
-    
+
+    respondJson(true, $generic, null, 200);
 } catch (PDOException $e) {
     error_log("Resend verification error: " . $e->getMessage());
     respondJson(false, "An error occurred during the request.", null, 500);

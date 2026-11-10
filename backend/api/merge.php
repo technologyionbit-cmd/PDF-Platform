@@ -31,6 +31,8 @@ $outputFile = null;
 $jobId = null;
 
 $user = requireUser($pdo);
+fh_validate_uploads(['files' => 'pdf']);
+
 try {
     $jobId = createProcessingJob($pdo, $user['id'], 'merge-pdf', 'Merge PDF Files');
 } catch (Throwable $e) {
@@ -49,7 +51,7 @@ try {
         respond(false, "Please upload at least 2 PDF files.", null, 400);
     }
 
-    $uploadDirectory = __DIR__ . "/../uploads/";
+    $uploadDirectory = fh_storage_dir('files') . '/';
 
     if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0777, true)) {
         throw new RuntimeException("Unable to create the upload directory.");
@@ -78,7 +80,7 @@ try {
             throw new RuntimeException("One of the uploaded files is not a valid PDF.");
         }
 
-        $pageCount = $pdf->setSourceFile($temporaryFile);
+        $pageCount = fh_fpdi_set_source($pdf, $temporaryFile);
 
         for ($pageNumber = 1; $pageNumber <= $pageCount; $pageNumber++) {
             $templateId = $pdf->importPage($pageNumber);
@@ -114,7 +116,7 @@ try {
     respond(
         true,
         "PDF files merged successfully!",
-        "http://localhost/OnlinePDFPlatform/backend/api/download.php?file=" . urlencode($fileName)
+        fh_download_url($fileName)
     );
 } catch (Throwable $exception) {
     if ($outputFile !== null && is_file($outputFile)) {
@@ -122,8 +124,8 @@ try {
     }
 
     if ($jobId) {
-        updateJobStatus($pdo, $jobId, 'failed', $exception->getMessage());
+        updateJobStatus($pdo, $jobId, 'failed', fh_public_error($exception));
     }
 
-    respond(false, $exception->getMessage(), null, 500);
+    respond(false, fh_public_error($exception), null, 500);
 }

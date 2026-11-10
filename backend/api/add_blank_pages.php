@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 try {
@@ -96,7 +98,7 @@ try {
         throw new RuntimeException('Blank page count must be an integer from 1 to 50.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to prepare PDF output.');
@@ -110,7 +112,7 @@ try {
     }
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $totalPages = $pdf->setSourceFile($temporaryInput);
+    $totalPages = fh_fpdi_set_source($pdf, $temporaryInput);
 
     if ($totalPages < 1) {
         throw new RuntimeException('The PDF does not contain any pages.');
@@ -190,14 +192,14 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
     echo json_encode([
         'success' => true,
         'message' => "Added {$blankPageCount} blank page(s) successfully.",
-        'download_url' => 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName),
+        'download_url' => fh_download_url($outputName),
         'download_text' => 'Download PDF With Blank Pages'
     ]);
 } catch (Throwable $e) {
@@ -211,7 +213,7 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 } finally {
     if ($temporaryInput !== null && file_exists($temporaryInput)) {

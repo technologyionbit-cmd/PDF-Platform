@@ -23,6 +23,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'pdf']);
+
 
 try {
     $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-excel', 'PDF to Excel');
@@ -148,7 +150,7 @@ try {
         throw new RuntimeException('The uploaded file is not a valid PDF document.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -261,14 +263,14 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
     echo json_encode([
         'success' => true,
         'message' => 'PDF converted to Excel successfully!',
-        'download_url' => 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName),
+        'download_url' => fh_download_url($outputName),
         'download_text' => 'Download Excel Workbook'
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
@@ -276,7 +278,7 @@ try {
         @unlink($outputPath);
     }
 
-    $errorMsg = $e instanceof RuntimeException ? $e->getMessage() : 'Unable to convert the PDF file.';
+    $errorMsg = $e instanceof RuntimeException ? fh_public_error($e) : 'Unable to convert the PDF file.';
 
     if ($jobId) {
         updateJobStatus($pdo, $jobId, 'failed', $errorMsg);

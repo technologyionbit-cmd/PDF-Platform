@@ -14,6 +14,8 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['files' => 'image']);
+
 
 if (!isset($_FILES["files"])) {
     echo json_encode([
@@ -23,7 +25,7 @@ if (!isset($_FILES["files"])) {
     exit;
 }
 
-$uploadDir = __DIR__ . "/../uploads/";
+$uploadDir = fh_storage_dir('files') . '/';
 
 if (!is_dir($uploadDir)) {
     mkdir($uploadDir, 0777, true);
@@ -263,8 +265,7 @@ foreach ($uploadedFiles as $imagePath) {
 */
 
 $downloadUrl =
-    "http://localhost/OnlinePDFPlatform/backend/uploads/" .
-    $outputName;
+    fh_download_url($outputName);
 
 if ($jobId) {
     updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);

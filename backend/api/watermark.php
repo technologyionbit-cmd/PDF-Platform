@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 try {
@@ -73,7 +75,7 @@ try {
         throw new RuntimeException('Please enter watermark text.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -88,7 +90,7 @@ try {
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $totalPages = $pdf->setSourceFile($temporaryFile);
+    $totalPages = fh_fpdi_set_source($pdf, $temporaryFile);
 
     for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
         $templateId = $pdf->importPage($pageNumber);
@@ -132,7 +134,7 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
@@ -140,8 +142,7 @@ try {
         'success' => true,
         'message' => 'Watermark added successfully!',
         'download_url' =>
-            'http://localhost/OnlinePDFPlatform/backend/uploads/' .
-            rawurlencode($outputName),
+            fh_download_url($outputName),
         'download_text' => 'Download Watermarked PDF'
     ]);
 } catch (Throwable $e) {
@@ -155,6 +156,6 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 }

@@ -1,84 +1,46 @@
 <?php
-ini_set('display_errors', 0);
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
-
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-    exit(0);
-}
-
-require_once "../config/database.php";
-require_once "auth_middleware.php";
-
-function respond($success, $message, $data = null, $statusCode = 200) {
-    http_response_code($statusCode);
-    $response = ["success" => $success, "message" => $message];
-    if ($data !== null) {
-        $response["data"] = $data;
-    }
-    echo json_encode($response);
-    exit;
-}
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/auth_middleware.php';
+setCorsHeaders();
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    respond(false, "Only POST requests are allowed.", null, 405);
+    respondJson(false, "Only POST requests are allowed.", null, 405);
 }
 
-// Authenticate user
 $user = requireUser($pdo);
 
-if (!isset($_FILES["file"]) || $_FILES["file"]["error"] !== UPLOAD_ERR_OK) {
-    respond(false, "No file uploaded or an upload error occurred.", null, 400);
+if (!isset($_FILES["file"])) {
+    respondJson(false, "No file uploaded.", null, 400);
 }
 
-$file = $_FILES["file"];
-$originalName = basename($file["name"]);
-$fileSize = $file["size"];
-$mimeType = $file["type"];
-
-// Validate file type (allow PDF for now, but could be extended)
-if ($mimeType !== "application/pdf") {
-    respond(false, "Only PDF files are allowed.", null, 400);
-}
-
-$uploadDirectory = __DIR__ . "/../uploads/";
-if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0777, true)) {
-    respond(false, "Server error: Unable to create upload directory.", null, 500);
-}
-
-// Generate unique stored name
-$storedName = uniqid() . "_" . bin2hex(random_bytes(8)) . ".pdf";
-$filePath = $uploadDirectory . $storedName;
-
-if (!move_uploaded_file($file["tmp_name"], $filePath)) {
-    respond(false, "Server error: Unable to save uploaded file.", null, 500);
-}
-
-// Store in database
 try {
-    $stmt = $pdo->prepare("INSERT INTO files (user_id, original_name, stored_name, file_path, mime_type, file_size) VALUES (:user_id, :original_name, :stored_name, :file_path, :mime_type, :file_size)");
-    $stmt->execute([
-        ":user_id" => $user["id"],
-        ":original_name" => $originalName,
-        ":stored_name" => $storedName,
-        ":file_path" => $filePath,
-        ":mime_type" => $mimeType,
-        ":file_size" => $fileSize
-    ]);
+    $upload = fh_validate_uploaded_file($_FILES["file"], 'pdf');
+} catch (FhUserError $e) {
+    respondJson(false, $e->getMessage(), null, 400);
+}
 
-    $fileId = $pdo->lastInsertId();
+$storedName = 'upload_' . date('Ymd_His') . '_' . bin2hex(random_bytes(12)) . '.pdf';
+$filePath = fh_storage_dir('files') . '/' . $storedName;
 
-    $stmt = $pdo->prepare("SELECT * FROM files WHERE id = :id");
-    $stmt->execute([":id" => $fileId]);
-    $fileRecord = $stmt->fetch(PDO::FETCH_ASSOC);
+if (!move_uploaded_file($upload['tmp'], $filePath)) {
+    respondJson(false, "Server error: unable to save the uploaded file.", null, 500);
+}
 
-    respond(true, "File uploaded successfully.", $fileRecord, 201);
-} catch (PDOException $e) {
-    // If DB fails, remove the uploaded file
-    if (file_exists($filePath)) {
-        unlink($filePath);
+try {
+    $fileId = registerProcessedFile($pdo, $user["id"], $upload['name'], $storedName, $filePath, 'application/pdf');
+    if (!$fileId) {
+        throw new RuntimeException('File registration failed.');
     }
-    respond(false, "Database error: " . $e->getMessage(), null, 500);
+    respondJson(true, "File uploaded successfully.", ["data" => [
+        "id" => (int)$fileId,
+        "original_name" => $upload['name'],
+        "stored_name" => $storedName,
+        "mime_type" => 'application/pdf',
+        "file_size" => $upload['size'],
+        "download_url" => fh_download_url($storedName),
+    ]], 201);
+} catch (Throwable $e) {
+    @unlink($filePath);
+    error_log('upload_file.php: ' . $e->getMessage());
+    respondJson(false, "The file could not be stored.", null, 500);
 }

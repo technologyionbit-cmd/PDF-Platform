@@ -20,6 +20,8 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 $jobId = null;
 $outputPath = null;
 
@@ -66,7 +68,7 @@ try {
 
     // Use points ('pt') to match PDF.js viewport at scale=1
     $pdf = new \setasign\Fpdi\Fpdi('P', 'pt');
-    $pageCount = $pdf->setSourceFile($inputFile);
+    $pageCount = fh_fpdi_set_source($pdf, $inputFile);
 
     for ($pageNo = 1; $pageNo <= $pageCount; $pageNo++) {
         $templateId = $pdf->importPage($pageNo);
@@ -114,7 +116,7 @@ try {
         }
     }
 
-    $uploadDirectory = __DIR__ . "/../uploads/";
+    $uploadDirectory = fh_storage_dir('files') . '/';
     if (!is_dir($uploadDirectory)) {
         mkdir($uploadDirectory, 0777, true);
     }
@@ -148,13 +150,13 @@ try {
     echo json_encode([
         "success" => true,
         "message" => "PDF text edited successfully!",
-        "download_url" => "http://localhost/OnlinePDFPlatform/backend/uploads/" . $fileName,
+        "download_url" => fh_download_url($fileName),
         "download_text" => "Download Edited PDF"
     ]);
 
 } catch (Throwable $e) {
     if ($jobId) {
-        updateJobStatus($pdo, $jobId, 'failed', $e->getMessage());
+        updateJobStatus($pdo, $jobId, 'failed', fh_public_error($e));
     }
 
     if ($outputPath !== null && file_exists($outputPath)) {
@@ -164,6 +166,6 @@ try {
     http_response_code(500);
     echo json_encode([
         "success" => false,
-        "message" => $e->getMessage()
+        "message" => fh_public_error($e)
     ]);
 }

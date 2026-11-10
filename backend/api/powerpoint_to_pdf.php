@@ -23,6 +23,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'powerpoint']);
+
 
 try {
     $jobId = createProcessingJob($pdo, $user['id'], 'powerpoint-to-pdf', 'PowerPoint to PDF');
@@ -75,7 +77,7 @@ try {
         throw new RuntimeException('The uploaded file is not a valid PowerPoint document.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -156,14 +158,14 @@ try {
     }
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName);
+        $downloadUrl = fh_download_url($outputName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
     echo json_encode([
         'success' => true,
         'message' => 'PowerPoint converted to PDF successfully.',
-        'download_url' => 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($outputName),
+        'download_url' => fh_download_url($outputName),
         'download_text' => 'Download PDF Document'
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
@@ -171,7 +173,7 @@ try {
         @unlink($outputPath);
     }
 
-    $errorMsg = $e instanceof RuntimeException ? $e->getMessage() : 'Unable to convert the PowerPoint file.';
+    $errorMsg = $e instanceof RuntimeException ? fh_public_error($e) : 'Unable to convert the PowerPoint file.';
 
     if ($jobId) {
         updateJobStatus($pdo, $jobId, 'failed', $errorMsg);

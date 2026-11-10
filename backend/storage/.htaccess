@@ -1,0 +1,2 @@
+# Private storage: never served directly. Downloads go through api/download.php.
+Require all denied

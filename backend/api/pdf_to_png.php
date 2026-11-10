@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = requireUser($pdo);
+fh_validate_uploads(['file' => 'pdf']);
+
 
 $jobId = null;
 try {
@@ -85,13 +87,13 @@ try {
         throw new RuntimeException('The uploaded file is not a valid PDF.');
     }
 
-    $ghostscript = 'C:\\Program Files\\gs\\gs10.07.1\\bin\\gswin64c.exe';
+    $ghostscript = fh_ghostscript_path();
 
     if (!file_exists($ghostscript)) {
         throw new RuntimeException('Ghostscript was not found.');
     }
 
-    $uploadsDirectory = dirname(__DIR__) . '/uploads';
+    $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
         throw new RuntimeException('Unable to create the uploads directory.');
@@ -105,7 +107,7 @@ try {
     }
 
     $pdf = new \setasign\Fpdi\Fpdi();
-    $totalPages = $pdf->setSourceFile($temporaryInput);
+    $totalPages = fh_fpdi_set_source($pdf, $temporaryInput);
 
     if ($totalPages < 1) {
         throw new RuntimeException('The PDF does not contain any pages.');
@@ -195,7 +197,7 @@ try {
     $isSuccess = true;
 
     if ($jobId) {
-        $downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($zipName);
+        $downloadUrl = fh_download_url($zipName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
     }
 
@@ -220,7 +222,7 @@ try {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => fh_public_error($e)
     ]);
 } finally {
     if ($temporaryInput !== null && file_exists($temporaryInput)) {

@@ -19,7 +19,7 @@ set_exception_handler(function($e) {
     http_response_code(500);
     echo json_encode([
         "success" => false,
-        "message" => "Server Exception: " . $e->getMessage()
+        "message" => "Server Exception: " . fh_public_error($e)
     ]);
     exit;
 });
@@ -61,6 +61,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'excel']);
+
 
 $convertApiSecret = getenv('CONVERT_API_SECRET');
 
@@ -100,7 +102,7 @@ if ($extension !== "xls" && $extension !== "xlsx" && $extension !== "csv") {
     exit;
 }
 
-$uploadDir = __DIR__ . "/../uploads/";
+$uploadDir = fh_storage_dir('files') . '/';
 if (!is_dir($uploadDir)) {
     mkdir($uploadDir, 0777, true);
 }
@@ -187,10 +189,10 @@ if ($fileId && $jobId) {
     associateJobFile($pdo, $jobId, $fileId, 'output');
 }
 
-$downloadUrl = 'http://localhost/OnlinePDFPlatform/backend/uploads/' . rawurlencode($safeName);
+$downloadUrl = fh_download_url($safeName);
         updateJobStatus($pdo, $jobId, 'completed', $downloadUrl);
 
-$downloadUrl = "http://localhost/OnlinePDFPlatform/backend/uploads/" . $safeName;
+$downloadUrl = fh_download_url($safeName);
 
 echo json_encode([
     "success" => true,

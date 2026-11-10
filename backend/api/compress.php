@@ -1,9 +1,7 @@
 <?php
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: http://localhost:5173');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+require_once __DIR__ . '/../config/bootstrap.php';
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -29,6 +27,8 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+fh_validate_uploads(['file' => 'pdf']);
+
 $jobId = null;
 
 try {
@@ -58,7 +58,7 @@ try {
         throw new Exception("Only PDF files are supported.");
     }
 
-    $uploadDirectory = __DIR__ . "/../uploads/";
+    $uploadDirectory = fh_storage_dir('files') . '/';
 
     if (!is_dir($uploadDirectory)) {
         mkdir($uploadDirectory, 0777, true);
@@ -74,7 +74,7 @@ try {
     $outputFile = $uploadDirectory . $fileName;
 
     $ghostscript =
-        "C:\\Program Files\\gs\\gs10.07.1\\bin\\gswin64c.exe";
+        fh_ghostscript_path();
 
     if (!file_exists($ghostscript)) {
         throw new Exception("Ghostscript was not found.");
@@ -119,20 +119,19 @@ try {
         "success" => true,
         "message" => "PDF compressed successfully!",
         "download_url" =>
-            "http://localhost/OnlinePDFPlatform/backend/api/download.php?file=" .
-            rawurlencode($fileName),
+            fh_download_url($fileName),
         "file_id" => $fileId
     ]);
 
 } catch (Throwable $e) {
     if ($jobId) {
-        updateJobStatus($pdo, $jobId, 'failed', $e->getMessage());
+        updateJobStatus($pdo, $jobId, 'failed', fh_public_error($e));
     }
 
     http_response_code(500);
 
     echo json_encode([
         "success" => false,
-        "message" => $e->getMessage()
+        "message" => fh_public_error($e)
     ]);
 }

@@ -79,6 +79,9 @@ try {
     // Update user
     $updateStmt = $pdo->prepare("UPDATE users SET name = ?, email = ?, role = ?, is_active = ? WHERE id = ?");
     $updateStmt->execute([$name, $email, $role, $is_active, $user_id]);
+    if ((int)$is_active === 0) {
+        fh_revoke_user_sessions($pdo, (int)$user_id); // disabled users are signed out immediately
+    }
     
     $audit_warning = null;
     
