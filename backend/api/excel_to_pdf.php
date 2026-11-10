@@ -7,10 +7,15 @@
 ini_set('display_errors', 0);
 
 function handleJsonError($errno, $errstr, $errfile, $errline) {
+    error_log("excel_to_pdf: [$errno] $errstr in $errfile:$errline");
+    // Notices and deprecations (e.g. new PHP versions) must not abort a conversion.
+    if (in_array($errno, [E_NOTICE, E_USER_NOTICE, E_DEPRECATED, E_USER_DEPRECATED], true)) {
+        return true;
+    }
     http_response_code(500);
     echo json_encode([
         "success" => false,
-        "message" => "Server Error: $errstr in " . basename($errfile) . " on line $errline"
+        "message" => "Server error while converting the document."
     ]);
     exit;
 }
@@ -66,7 +71,8 @@ fh_validate_uploads(['file' => 'excel']);
 
 $convertApiSecret = getenv('CONVERT_API_SECRET');
 
-if (empty(trim($convertApiSecret))) {
+if (empty(trim((string)$convertApiSecret))) {
+    http_response_code(503);
     echo json_encode([
         "success" => false,
         "message" => "API key is missing. Please configure CONVERT_API_SECRET."
@@ -120,11 +126,16 @@ try {
 
 // Temporary path of uploaded file
 $tmpName = $file["tmp_name"];
-$mimeType = $file["type"] ?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// MIME type from the validated extension, never from the browser.
+$mimeType = [
+    'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'xls' => 'application/vnd.ms-excel',
+    'csv' => 'text/csv',
+][$extension];
 
 // Convert using ConvertAPI
 // Secret goes in the Authorization header (never in the URL, where it would be logged).
-$convertUrl = 'https://v2.convertapi.com/convert/' . $extension . '/to/pdf';
+$convertUrl = fh_convertapi_url('/convert/' . $extension . '/to/pdf');
 $ch = curl_init($convertUrl);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
@@ -134,28 +145,32 @@ curl_setopt($ch, CURLOPT_POSTFIELDS, [
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . trim($convertApiSecret)]);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
 curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+curl_setopt($ch, CURLOPT_TIMEOUT, 180);
 
 $response = curl_exec($ch);
 
 if (curl_errno($ch)) {
-    $error_msg = curl_error($ch);
-    curl_close($ch);
-    updateJobStatus($pdo, $jobId, 'failed', "cURL Error: " . $error_msg);
+    error_log('excel_to_pdf ConvertAPI transport error: ' . curl_error($ch));
+    updateJobStatus($pdo, $jobId, 'failed', "Unable to contact the conversion service.");
+    http_response_code(502);
     echo json_encode([
         "success" => false,
-        "message" => "cURL Error: " . $error_msg
+        "message" => "Unable to contact the conversion service."
     ]);
     exit;
 }
 
 $httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
+// curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+unset($ch);
 
 $data = json_decode($response, true);
 
 if ($httpcode !== 200 || !isset($data['Files'][0]['FileData'])) {
     $errorMsg = isset($data['Message']) ? $data['Message'] : 'API conversion failed.';
     updateJobStatus($pdo, $jobId, 'failed', "ConvertAPI Error: " . $errorMsg);
+    http_response_code(502);
     echo json_encode([
         "success" => false,
         "message" => "ConvertAPI Error: " . $errorMsg
@@ -164,7 +179,17 @@ if ($httpcode !== 200 || !isset($data['Files'][0]['FileData'])) {
 }
 
 // Decode base64 FileData and save as PDF
-$pdfData = base64_decode($data['Files'][0]['FileData']);
+$pdfData = base64_decode((string)$data['Files'][0]['FileData'], true);
+
+if ($pdfData === false || strncmp($pdfData, '%PDF-', 5) !== 0) {
+    updateJobStatus($pdo, $jobId, 'failed', "The conversion service returned an invalid PDF.");
+    http_response_code(502);
+    echo json_encode([
+        "success" => false,
+        "message" => "The conversion service returned an invalid PDF."
+    ]);
+    exit;
+}
 
 $safeName = "excel_to_pdf_" . date("Ymd_His") . "_" . bin2hex(random_bytes(4)) . ".pdf";
 $destination = $uploadDir . $safeName;

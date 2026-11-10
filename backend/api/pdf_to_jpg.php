@@ -22,7 +22,7 @@ fh_validate_uploads(['file' => 'pdf']);
 $jobId = null;
 try {
     $originalName = $_FILES['file']['name'] ?? 'document.pdf';
-    $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-image', $originalName);
+    $jobId = createProcessingJob($pdo, $user['id'], 'pdf-to-jpg', $originalName);
     updateJobStatus($pdo, $jobId, 'processing');
 } catch (Throwable $e) {
     if ($jobId) {
@@ -178,6 +178,16 @@ try {
     }
 
     $baseNameOriginal = pathinfo($originalName, PATHINFO_FILENAME);
+
+    // The ZIP is what the user downloads: register it so download.php can serve it
+    // (outputs are private since Task 0.5; an unregistered file cannot be downloaded).
+    $zipFileId = registerProcessedFile($pdo, $user['id'], fh_sanitize_filename($baseNameOriginal, 'document') . '_jpg.zip', $zipName, $zipPath, 'application/zip');
+    if (!$zipFileId) {
+        throw new RuntimeException('The ZIP file could not be stored.');
+    }
+    if ($jobId) {
+        associateJobFile($pdo, $jobId, $zipFileId, 'output');
+    }
     foreach ($renderedFiles as $index => $renderedFile) {
         $pageNumber = $index + 1;
         $pageOriginalName = $baseNameOriginal . '_page_' . $pageNumber . '.jpg';

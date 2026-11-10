@@ -1,6 +1,10 @@
-# Fileaholic backend: only api/*.php is reachable over HTTP.
-# Everything else (config, lib, storage, uploads, vendor, database, bin, .env) is denied.
+# Fileaholic backend (Apache 2.4): only backend/api/<name>.php is reachable over HTTP.
+# Everything else - config/, lib/, storage/, uploads/, vendor/, database/, bin/,
+# resources/, .env, composer.*, router.php - is refused.
+# Requires AllowOverride All (XAMPP default). See docs/WEB_SERVER_SECURITY.md.
 Options -Indexes
+
+# 1. Authorisation: deny by default, allow only URIs ending in /api/<name>.php
 <IfModule mod_authz_core.c>
     Require all denied
     <If "%{REQUEST_URI} =~ m#/api/[A-Za-z0-9_]+\.php$#">
@@ -11,7 +15,15 @@ Options -Indexes
     Order deny,allow
     Deny from all
 </IfModule>
-# Let the session cookie / Authorization header reach PHP under CGI/FastCGI
-<IfModule mod_setenvif.c>
-    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+
+# 2. Anchored check (the per-directory path is relative to backend/): forbid
+#    anything that is not exactly api/<name>.php, e.g. vendor/<pkg>/api/x.php.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule !^api/[A-Za-z0-9_]+\.php$ - [F,L]
 </IfModule>
+
+# 3. Belt and braces for sensitive file types if the rules above are disabled.
+<FilesMatch "(^\.|\.(env|ini|log|sql|lock|json|md|dist|sh|bak)$|^composer\.)">
+    Require all denied
+</FilesMatch>

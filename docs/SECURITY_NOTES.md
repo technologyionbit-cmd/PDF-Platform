@@ -141,6 +141,28 @@ an unverified provider e-mail.
   `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
 - PHP errors are never displayed to clients (`display_errors=0`). They are logged.
 
+## 6a. Task 0.6 additions
+
+- **Web-server rules hardened:** the Apache allow rule is now anchored to
+  `backend/api/` via mod_rewrite. IIS gained a root `web.config`, and the
+  storage/uploads configs no longer depend on optional IIS modules. See
+  `docs/WEB_SERVER_SECURITY.md`.
+- **Ghostscript passwords:** Protect/Unlock refuse passwords that
+  `escapeshellarg()` would alter on Windows (`" % !`). Before, they were
+  silently changed. On Linux, passwords appear briefly in the process list of
+  the Ghostscript command; this is a Ghostscript CLI limitation, so restrict
+  shell access to the server.
+- **ConvertAPI:** TLS verification, timeouts, header-only secret and output
+  validation are consistent across all five tools. `CONVERT_API_BASE_URL`
+  (testing seam) only accepts `https://` in production.
+- **New dependency:** `setasign/tfpdf` ^1.34 (LGPL-2.1, used unmodified via
+  Composer) for UTF-8 text in Watermark/Edit PDF Text. Bundled fonts:
+  - Liberation Sans: GPLv2 with Red Hat's font exception, which explicitly
+    permits embedding in documents.
+  - Noto Naskh Arabic: SIL OFL 1.1.
+
+  See `backend/resources/fonts/NOTICE.md`. `composer audit`: no advisories.
+
 ## 7. Dependency audit (2026-11-10)
 
 | Ecosystem | Result |

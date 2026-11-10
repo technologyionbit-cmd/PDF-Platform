@@ -90,7 +90,7 @@ try {
         throw new RuntimeException('Unable to store the uploaded PowerPoint file.');
     }
 
-    $curl = curl_init('https://v2.convertapi.com/convert/pptx/to/pdf');
+    $curl = curl_init(fh_convertapi_url('/convert/pptx/to/pdf'));
     curl_setopt_array($curl, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
@@ -113,7 +113,8 @@ try {
     $response = curl_exec($curl);
     $curlError = curl_error($curl);
     $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
+    // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+    unset($curl);
 
     if ($response === false || $curlError !== '') {
         throw new RuntimeException('Unable to contact the conversion service.');

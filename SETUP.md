@@ -215,9 +215,13 @@ Production checklist:
 |---|---|
 | `php backend/bin/migrate.php [--dry-run] [--create-db]` | create/upgrade schema, seed tools |
 | `php backend/bin/create_admin.php --email=… [--name=…]` | create or promote an admin |
-| `php backend/bin/cleanup.php [--dry-run]` | remove stale temp files, sessions, codes |
+| `php backend/bin/cleanup.php [--dry-run] [--fail-stale-jobs]` | remove stale temp files, sessions, codes; optionally close jobs stuck in "processing" by versions before Task 0.6 |
 | `php backend/bin/migrate_legacy_uploads.php [--copy]` | copy pre-0.5 uploads into private storage |
 | `npm run build` / `npm run lint` (in `frontend/`) | production build / lint |
 
 See [`docs/SECURITY_NOTES.md`](docs/SECURITY_NOTES.md) for the security
-architecture and known limitations.
+architecture and known limitations. External services (Ghostscript, ConvertAPI,
+LibreOffice option, Google sign-in, SMTP) are covered step by step in
+[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md), and web-server hardening plus
+post-deployment checks in [`docs/WEB_SERVER_SECURITY.md`](docs/WEB_SERVER_SECURITY.md).
+The reconciled tool list is in [`docs/TOOL_INVENTORY.md`](docs/TOOL_INVENTORY.md).

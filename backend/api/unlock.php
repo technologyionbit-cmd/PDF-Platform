@@ -65,8 +65,9 @@ try {
 
     $password = (string)($_POST['password'] ?? '');
 
-    if (trim($password) === '') {
-        throw new RuntimeException('Please enter the PDF password.');
+    $passwordError = fh_pdf_password_error($password, false);
+    if ($passwordError !== null) {
+        throw new FhUserError($passwordError);
     }
 
     $ghostscript = fh_ghostscript_path();

@@ -82,6 +82,28 @@ fake and polyglot files.
 - Performance: normalising a 47 KB Chrome file takes about 50 ms. A 400-page
   classic file (no normalisation needed) is inspected in about 1.3 s, including FPDI.
 
+## Unicode text (Task 0.6)
+
+Watermark and Edit PDF Text used FPDF core fonts (single-byte cp1252), so
+accented text became mojibake and Arabic became `?`. They now use
+`FhUnicodePdf` (`backend/lib/unicode_text.php`): FPDI on tFPDF with embedded,
+subset TrueType fonts.
+- Liberation Sans covers Latin-1 and Latin Extended-A: English, French,
+  Spanish and most European languages.
+- Noto Naskh Arabic covers Arabic, Persian and Urdu letters, shaped into
+  contextual presentation forms (lam-alef ligatures included), with
+  simplified Unicode bidi.
+
+Verified:
+- pdf.js extracts the exact text, with Arabic in logical order.
+- Rendered output shows correctly joined Arabic glyphs.
+- Edit Metadata now stores UTF-8 correctly. It was double-encoded: "Zoë" →
+  "ZoÃ«".
+
+Unicode limits: no CJK, Indic or Thai glyphs; no Arabic bold face (Arabic
+falls back to the regular weight); simplified bidi (no explicit embedding
+controls).
+
 ## Limitations
 
 - **FPDI imports pages as form XObjects.** This is how all these tools already

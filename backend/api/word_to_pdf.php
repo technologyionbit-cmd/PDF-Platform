@@ -86,7 +86,7 @@ try {
     }
 
     $mimeType = $extension === 'doc' ? 'application/msword' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    $convertUrl = 'https://v2.convertapi.com/convert/' . $extension . '/to/pdf';
+    $convertUrl = fh_convertapi_url('/convert/' . $extension . '/to/pdf');
 
     $curl = curl_init($convertUrl);
     curl_setopt_array($curl, [
@@ -111,7 +111,8 @@ try {
     $response = curl_exec($curl);
     $curlError = curl_error($curl);
     $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
+    // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+    unset($curl);
 
     if ($response === false || $curlError !== '') {
         throw new RuntimeException('Unable to contact the conversion service.');

@@ -71,6 +71,10 @@ try {
 
     $watermarkText = trim((string)($_POST['watermark_text'] ?? ''));
 
+    if (mb_strlen($watermarkText) > 200) {
+        throw new FhUserError('Watermark text must be 200 characters or fewer.');
+    }
+
     if ($watermarkText === '') {
         throw new RuntimeException('Please enter watermark text.');
     }
@@ -89,7 +93,9 @@ try {
 
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
-    $pdf = new \setasign\Fpdi\Fpdi();
+    // Unicode-capable FPDI (embedded TTF fonts, Arabic shaping) - see lib/unicode_text.php
+    require_once __DIR__ . '/../lib/unicode_text.php';
+    $pdf = new FhUnicodePdf();
     $totalPages = fh_fpdi_set_source($pdf, $temporaryFile);
 
     for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
@@ -102,10 +108,10 @@ try {
         );
         $pdf->useTemplate($templateId);
 
-        $pdf->SetFont('Arial', 'B', 24);
+        // Centred horizontally; baseline placed so the 24 pt text is vertically centred.
         $pdf->SetTextColor(150, 150, 150);
-        $pdf->SetXY(0, ($size['height'] / 2) - 8);
-        $pdf->Cell($size['width'], 16, $watermarkText, 0, 0, 'C');
+        $textWidth = $pdf->fhTextWidth($watermarkText, 24, 'B');
+        $pdf->fhText(($size['width'] - $textWidth) / 2, ($size['height'] / 2) + 3, $watermarkText, 24, 'B');
     }
 
     $pdf->Output('F', $outputPath);

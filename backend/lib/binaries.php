@@ -67,3 +67,52 @@ function fh_qpdf_path(): string
     }
     return $cached = fh_find_in_path(DIRECTORY_SEPARATOR === '\\' ? ['qpdf.exe'] : ['qpdf']);
 }
+
+/**
+ * Validate a PDF password before it is passed to Ghostscript on the command line.
+ *
+ * On Windows, escapeshellarg() silently replaces ", % and ! with spaces, so a
+ * password containing them would encrypt/decrypt with a DIFFERENT password than
+ * the user typed. Such passwords are refused with a clear message instead.
+ * New passwords (protect) are limited to printable ASCII, which every PDF
+ * reader handles identically for Ghostscript's standard security handler.
+ *
+ * Returns null when valid, otherwise a user-facing error message.
+ */
+function fh_pdf_password_error(string $password, bool $isNewPassword): ?string
+{
+    if ($password === '' || trim($password) === '') {
+        return $isNewPassword ? 'Please enter a password.' : 'Please enter the PDF password.';
+    }
+    if (strlen($password) > 128) {
+        return 'The password must be 128 characters or fewer.';
+    }
+    if (preg_match('/[\x00-\x1F\x7F]/', $password)) {
+        return 'The password contains invalid control characters.';
+    }
+    if (DIRECTORY_SEPARATOR === '\\' && preg_match('/["%!]/', $password)) {
+        return 'Passwords containing ", % or ! are not supported on this server.';
+    }
+    if ($isNewPassword && !preg_match('/^[\x20-\x7E]+$/', $password)) {
+        return 'Please use letters, digits, spaces and common symbols (ASCII) for the password.';
+    }
+    if ($isNewPassword && strlen($password) < 4) {
+        return 'The password must be at least 4 characters.';
+    }
+    return null;
+}
+
+/**
+ * ConvertAPI endpoint URL. CONVERT_API_BASE_URL defaults to the real service;
+ * it exists so the request/response handling can be tested against a local
+ * mock. In production only https:// base URLs are accepted.
+ */
+function fh_convertapi_url(string $path): string
+{
+    $default = 'https://v2.convertapi.com';
+    $base = rtrim((string)fh_env('CONVERT_API_BASE_URL', $default), '/');
+    if (!preg_match('~^https?://~i', $base) || (fh_is_production() && stripos($base, 'https://') !== 0)) {
+        $base = $default;
+    }
+    return $base . '/' . ltrim($path, '/');
+}

@@ -164,7 +164,7 @@ try {
     }
 
     // Attempt direct extraction
-    $curl = curl_init('https://v2.convertapi.com/convert/pdf/to/xlsx');
+    $curl = curl_init(fh_convertapi_url('/convert/pdf/to/xlsx'));
     curl_setopt_array($curl, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
@@ -183,7 +183,8 @@ try {
     $response = curl_exec($curl);
     $curlError = curl_error($curl);
     $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
+    // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+    unset($curl);
 
     if ($response === false || $curlError !== '') {
         throw new RuntimeException('Unable to contact the conversion service.');
@@ -208,7 +209,7 @@ try {
         // Fallback to text extraction if no tables
         $errorMsg = isset($data['Message']) ? $data['Message'] : '';
         if (stripos($errorMsg, 'no tables') !== false || stripos($errorMsg, 'failed') !== false) {
-            $curlTxt = curl_init('https://v2.convertapi.com/convert/pdf/to/txt');
+            $curlTxt = curl_init(fh_convertapi_url('/convert/pdf/to/txt'));
             curl_setopt_array($curlTxt, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST => true,
@@ -227,7 +228,8 @@ try {
             $txtResp = curl_exec($curlTxt);
             $txtError = curl_error($curlTxt);
             $txtCode = (int) curl_getinfo($curlTxt, CURLINFO_HTTP_CODE);
-            curl_close($curlTxt);
+            // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+            unset($curlTxt);
             
             if ($txtResp === false || $txtError !== '') {
                 throw new RuntimeException('Unable to contact the fallback conversion service.');

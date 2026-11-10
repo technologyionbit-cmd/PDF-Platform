@@ -67,7 +67,9 @@ try {
     require_once $autoload;
 
     // Use points ('pt') to match PDF.js viewport at scale=1
-    $pdf = new \setasign\Fpdi\Fpdi('P', 'pt');
+    // Unicode-capable FPDI (embedded TTF fonts, Arabic shaping) - see lib/unicode_text.php
+    require_once __DIR__ . '/../lib/unicode_text.php';
+    $pdf = new FhUnicodePdf('P', 'pt');
     $pageCount = fh_fpdi_set_source($pdf, $inputFile);
 
     for ($pageNo = 1; $pageNo <= $pageCount; $pageNo++) {
@@ -101,17 +103,17 @@ try {
                 $pdf->Rect($x - $pad, $y - $pad, $w + ($pad * 2), $h + ($pad * 2), 'F');
 
                 // 2. Draw new text
-                $pdf->SetFont('Arial', '', $fontSize);
-                
                 // Use the sampled text color (or default to black)
                 $pdf->SetTextColor($txtColor['r'], $txtColor['g'], $txtColor['b']);
-                
-                // Adjust Y since FPDF Cell aligns to top-left of the cell
-                $pdf->SetXY($x, $y);
-                
-                // decode utf-8 to iso-8859-1 for standard core fonts
-                $text = utf8_decode($text);
-                $pdf->Cell($w, $h, $text, 0, 0, 'L');
+
+                // Same vertical placement as FPDF Cell(): baseline at the middle of the box + 0.3 em.
+                // Text stays UTF-8 (embedded Unicode fonts); RTL (Arabic) text is right-aligned in the box.
+                $text = (string)$text;
+                $fontSize = max(1.0, min($fontSize, 400.0));
+                $baseline = $y + ($h / 2) + (0.3 * $fontSize);
+                $textWidth = $pdf->fhTextWidth($text, $fontSize);
+                $textX = $pdf->fhIsRtl($text) ? $x + $w - $textWidth : $x;
+                $pdf->fhText($textX, $baseline, $text, $fontSize);
             }
         }
     }

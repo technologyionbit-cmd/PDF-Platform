@@ -14,10 +14,11 @@
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
         "ext-zip": "*",
+        "phpmailer/phpmailer": "^7.1",
+        "phpoffice/phppresentation": "1.2.0",
         "setasign/fpdf": "^1.9",
         "setasign/fpdi": "^2.6",
-        "phpoffice/phppresentation": "1.2.0",
-        "phpmailer/phpmailer": "^7.1"
+        "setasign/tfpdf": "^1.34"
     },
     "config": {
         "sort-packages": true,

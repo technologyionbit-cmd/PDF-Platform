@@ -44,10 +44,18 @@ export const handleSecureDownload = async (url, filename = 'download.pdf') => {
     let finalFilename = filename;
     const disposition = response.headers.get('Content-Disposition');
     if (disposition && disposition.indexOf('attachment') !== -1) {
-      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-      const matches = filenameRegex.exec(disposition);
-      if (matches != null && matches[1]) {
-        finalFilename = matches[1].replace(/['"]/g, '');
+      // Prefer RFC 5987 filename*=UTF-8''… (keeps non-ASCII names such as Arabic),
+      // fall back to the plain ASCII filename="…".
+      const extended = /filename\*\s*=\s*UTF-8''([^;\n]+)/i.exec(disposition);
+      const plain = /filename\s*=\s*("([^"]*)"|[^;\n]*)/i.exec(disposition);
+      try {
+        if (extended && extended[1]) {
+          finalFilename = decodeURIComponent(extended[1].trim());
+        } else if (plain) {
+          finalFilename = (plain[2] ?? plain[1]).trim();
+        }
+      } catch {
+        if (plain) finalFilename = (plain[2] ?? plain[1]).trim();
       }
     }
 
@@ -761,7 +769,7 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
-
+
       const headers = {};
 
       const response = await apiFetch(`${API_BASE}/pdf_to_powerpoint.php`, {
@@ -822,7 +830,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/search_pdf.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1038,7 +1046,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/delete_pages.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1100,7 +1108,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/watermark.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1149,7 +1157,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/protect.php`, {
         method: "POST",
-        headers: {
+        headers: {
           },
           body: formData,
       });
@@ -1193,7 +1201,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/unlock.php`, {
         method: "POST",
-        headers: {
+        headers: {
           },
           body: formData,
       });
@@ -1234,7 +1242,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/pdf_to_text.php`, {
         method: "POST",
-        headers: {
+        headers: {
           },
           body: formData,
       });
@@ -1281,7 +1289,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/page_numbers.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1325,7 +1333,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/organize.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1364,7 +1372,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/resize.php`, {
         method: "POST",
-        headers: {
+        headers: {
           },
           body: formData,
       });
@@ -1417,7 +1425,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/metadata.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1456,7 +1464,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/image_to_pdf.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1503,7 +1511,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/sign.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1651,7 +1659,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/add_blank_pages.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -1868,7 +1876,7 @@ function App() {
       const response = await apiFetch(`${API_BASE}/jpg_to_pdf.php`,
         {
           method: "POST",
-          headers: {
+          headers: {
           },
           body: formData,
         }
@@ -1934,7 +1942,7 @@ function App() {
       const response = await apiFetch(`${API_BASE}/png_to_pdf.php`,
         {
           method: "POST",
-          headers: {
+          headers: {
           },
           body: formData,
         }
@@ -2002,7 +2010,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/pdf_to_jpg.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -2062,7 +2070,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/pdf_to_png.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -2122,7 +2130,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/pdf_to_grayscale.php`, {
         method: "POST",
-        headers: {
+        headers: {
         },
         body: formData,
       });
@@ -2165,7 +2173,7 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", pdfFiles[0]);
-
+
       const headers = {};
 
       const response = await apiFetch(`${API_BASE}/pdf_to_word.php`, {
@@ -2226,7 +2234,7 @@ function App() {
 
       const response = await apiFetch(`${API_BASE}/rotate.php`, {
         method: "POST",
-        headers: {
+        headers: {
           },
           body: formData,
       });
@@ -2264,7 +2272,7 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", wordFiles[0]);
-
+
       const headers = {};
 
       const response = await apiFetch(`${API_BASE}/word_to_pdf.php`, {
@@ -2314,7 +2322,7 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", powerPointFiles[0]);
-
+
       const headers = {};
 
       const response = await apiFetch(`${API_BASE}/powerpoint_to_pdf.php`, {
@@ -2352,7 +2360,7 @@ function App() {
 
     try {
       const formData = new FormData();
-      formData.append("file", excelFiles[0]);
+      formData.append("file", excelFiles[0]);
       const response = await apiFetch(`${API_BASE}/excel_to_pdf.php`, { 
         method: "POST", 
         
@@ -2384,7 +2392,7 @@ function App() {
     try {
       const formData = new FormData();
       formData.append("file", selectedFiles[0]);
-
+
       const headers = {};
 
       const response = await apiFetch(`${API_BASE}/pdf_to_excel.php`, {

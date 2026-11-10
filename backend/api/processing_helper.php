@@ -23,8 +23,35 @@ function createProcessingJob($pdo, $userId, $toolSlug, $operationType) {
         'tool_id' => $toolId,
         'operation_type' => $operationType
     ]);
-    
-    return $pdo->lastInsertId();
+
+    $jobId = $pdo->lastInsertId();
+    fh_track_open_job($pdo, (int)$jobId);
+    return $jobId;
+}
+
+/**
+ * Jobs that are still "processing" when the request ends (early validation
+ * exits, fatal errors, timeouts) are marked failed instead of staying stuck.
+ */
+function fh_track_open_job(PDO $pdo, int $jobId): void
+{
+    static $registered = false;
+    $GLOBALS['fh_open_jobs'][$jobId] = true;
+    if ($registered) {
+        return;
+    }
+    $registered = true;
+    register_shutdown_function(static function () use ($pdo) {
+        foreach (array_keys($GLOBALS['fh_open_jobs'] ?? []) as $openJobId) {
+            try {
+                $error = error_get_last();
+                $fatal = $error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true);
+                updateJobStatus($pdo, $openJobId, 'failed', $fatal ? 'The server stopped while processing the file.' : 'Processing did not complete.');
+            } catch (Throwable $e) {
+                error_log('[fileaholic] could not close job ' . $openJobId . ': ' . $e->getMessage());
+            }
+        }
+    });
 }
 
 function createNotification($pdo, $user_id, $title, $message, $type) {
@@ -82,6 +109,10 @@ function updateJobStatus($pdo, $jobId, $status, $errorMessage = null) {
         $query .= ", completed_at = NOW()";
     }
     
+    if ($status === 'completed' || $status === 'failed') {
+        unset($GLOBALS['fh_open_jobs'][(int)$jobId]);
+    }
+
     $query .= " WHERE id = :job_id";
     
     $stmt = $pdo->prepare($query);

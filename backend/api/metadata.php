@@ -83,7 +83,12 @@ try {
             throw new RuntimeException('Metadata fields must be text values.');
         }
 
-        $metadata[$field] = trim($value);
+        // Valid UTF-8 only (FPDF converts it to UTF-16BE for the Info dictionary).
+        $value = trim(mb_scrub($value, 'UTF-8'));
+        if (mb_strlen($value) > 500) {
+            throw new FhUserError('Metadata values must be 500 characters or fewer.');
+        }
+        $metadata[$field] = $value;
     }
 
     if ($metadata['title'] === '' &&
@@ -109,10 +114,10 @@ try {
 
     $pdf = new \setasign\Fpdi\Fpdi();
 
-    $pdf->SetTitle($metadata['title']);
-    $pdf->SetAuthor($metadata['author']);
-    $pdf->SetSubject($metadata['subject']);
-    $pdf->SetKeywords($metadata['keywords']);
+    $pdf->SetTitle($metadata['title'], true); // input is UTF-8 (was double-encoded)
+    $pdf->SetAuthor($metadata['author'], true);
+    $pdf->SetSubject($metadata['subject'], true);
+    $pdf->SetKeywords($metadata['keywords'], true);
 
     $totalPages = fh_fpdi_set_source($pdf, $temporaryFile);
 

@@ -41,7 +41,7 @@ try {
         $pdfOriginalName .= '.pdf';
     }
     
-    $jobId = createProcessingJob($pdo, $user['id'], 'image-to-pdf', $pdfOriginalName);
+    $jobId = createProcessingJob($pdo, $user['id'], 'jpg-to-pdf', $pdfOriginalName);
     updateJobStatus($pdo, $jobId, 'processing');
 } catch (Throwable $e) {
     if ($jobId) {
