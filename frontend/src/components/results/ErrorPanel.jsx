@@ -2,7 +2,9 @@ import Icon from '../common/Icon';
 import SpotArt from '../illustrations/SpotArt';
 import { Link } from '../../lib/router';
 
-const UNAVAILABLE = /ghostscript|not configured|conversion service|not installed|api key|convert_?api|unavailable/i;
+// Backend wording for a missing dependency ("Ghostscript was not found.",
+// "Conversion service is not configured.", "PDF conversion is not available."…).
+const UNAVAILABLE = /ghostscript|not configured|conversion service|not installed|api key|convert_?api|unavailable|is not available/i;
 
 /**
  * Failure screen. Tools that depend on Ghostscript or the external conversion

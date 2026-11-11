@@ -12,12 +12,12 @@ import { useLocation } from '../lib/router';
 export default function SiteLayout({ children, footer = true, wide = false }) {
   const { pathname } = useLocation();
   const mainRef = useRef(null);
-  const first = useRef(true);
+  // Compare with the previous path (not a 'first render' flag, which StrictMode's
+  // double-invoked effects would defeat and steal focus on initial load).
+  const prevPath = useRef(pathname);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (prevPath.current === pathname) return;
+    prevPath.current = pathname;
     if (!window.location.hash) mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
   return (
