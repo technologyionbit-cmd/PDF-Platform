@@ -1,16 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import useObjectUrl from '../../hooks/useObjectUrl';
 import Icon from '../common/Icon';
 import { fileExtension, fileTypeLabel, formatFileSize, pluralise } from '../../utils/format';
 import { usePageThumbnail, useNearViewport, usePdfInfo } from '../../hooks/usePdf';
 import { fileKind } from '../../config/fileTypes';
 
 function ImagePreview({ file }) {
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file]);
+  const url = useObjectUrl(file);
   return url ? <img src={url} alt="" /> : null;
 }
 

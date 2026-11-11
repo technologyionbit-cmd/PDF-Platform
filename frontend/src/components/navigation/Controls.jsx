@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /* Theme switcher and language selector (placeholder until the multilingual phase). */
 import { useCallback, useId, useRef, useState } from 'react';
 import Icon from '../common/Icon';
@@ -95,7 +96,7 @@ export function LanguageSelect({ compact = false }) {
       <select id={id} value="en" onChange={() => {}} title="Language (more languages coming soon)">
         {LANGUAGES.map((l) => (
           <option key={l.code} value={l.code} disabled={!l.available} lang={l.code}>
-            {compact ? l.code.toUpperCase() : l.label}{l.available ? '' : ' – soon'}
+            {compact ? l.code.toUpperCase() : `${l.label}${l.available ? '' : ' – coming soon'}`}
           </option>
         ))}
       </select>

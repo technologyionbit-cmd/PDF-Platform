@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+/* Legacy editor (pre-Task 2) – behaviour unchanged; only styling/labels were updated. */
+/* eslint-disable react-hooks/exhaustive-deps, react-hooks/immutability */
+import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
@@ -11,7 +13,7 @@ const PdfEditor = ({ file, onCancel }) => {
   const [pdfDoc, setPdfDoc] = useState(null);
   const [totalPages, setTotalPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [scale, setScale] = useState(1.5);
+  const [scale] = useState(1.5);
   
   const [activeMode, setActiveMode] = useState("select");
   const [textColor, setTextColor] = useState("#000000");
@@ -172,7 +174,7 @@ const PdfEditor = ({ file, onCancel }) => {
     }
   };
 
-  const updateDrawingMode = (canvas, mode, pageNum = currentPage) => {
+  const updateDrawingMode = (canvas, mode) => {
     if (!canvas) return;
     
 

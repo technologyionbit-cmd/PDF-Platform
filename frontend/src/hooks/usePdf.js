@@ -33,7 +33,6 @@ export function useNearViewport(ref) {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (seen || !ref.current) return undefined;
-    if (!('IntersectionObserver' in window)) { setSeen(true); return undefined; }
     const io = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); }
     }, { rootMargin: '200px' });

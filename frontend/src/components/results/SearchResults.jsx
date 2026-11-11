@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import useObjectUrl from '../../hooks/useObjectUrl';
 import Icon from '../common/Icon';
 import SpotArt from '../illustrations/SpotArt';
 import { pluralise } from '../../utils/format';
@@ -7,13 +8,7 @@ import { pluralise } from '../../utils/format';
 export default function SearchResults({ data, file, onAgain, onNewSearch }) {
   const pages = data.page_matches || [];
   const [index, setIndex] = useState(0);
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    if (!file || !data.total_matches) return undefined;
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file, data.total_matches]);
+  const url = useObjectUrl(data.total_matches ? file : null);
   const current = pages[index]?.page;
 
   if (!data.total_matches) {

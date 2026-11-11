@@ -149,7 +149,7 @@ function Files({ files }) {
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState(null);
   const [downloading, setDownloading] = useState(null);
-  const list = files.data?.files || [];
+  const list = useMemo(() => files.data?.files || [], [files.data]);
   const types = useMemo(() => [...new Set(list.map((f) => fileTypeLabel(f.mime_type, f.original_name)))].sort(), [list]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();

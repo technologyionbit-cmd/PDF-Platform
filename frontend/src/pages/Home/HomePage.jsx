@@ -66,7 +66,7 @@ export default function HomePage() {
             </div>
             <ul className="hero-quick" aria-label="Popular tools">
               {popular.slice(0, 4).map((t) => (
-                <li key={t.id}><Link to={`/tools/${t.id}`} className="quick-chip"><ToolArt toolId={t.id} size={28} /> {t.name}</Link></li>
+                <li key={t.id}><Link to={`/tools/${t.id}`} className="quick-chip">{t.name} <Icon name="arrow-right" size={15} /></Link></li>
               ))}
             </ul>
           </div>

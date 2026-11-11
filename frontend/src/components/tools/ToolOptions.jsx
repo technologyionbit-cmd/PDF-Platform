@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /*
  * Tool-specific settings panels. Every control maps to a field the backend
  * actually accepts (see config/tools.js); nothing here is decorative.
@@ -6,6 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from '../common/Icon';
 import { Field, Segmented } from '../common/ui';
 import PageThumb from './PageThumb';
+import useObjectUrl from '../../hooks/useObjectUrl';
 import { formatPageList, parsePageList, parsePageOrder } from '../../utils/pages';
 import { pluralise } from '../../utils/format';
 
@@ -404,13 +406,7 @@ const SIGN_POSITIONS = [
 function SignOptions({ options, set, info, files, disabled }) {
   const id = useId();
   const sig = files.signature?.[0];
-  const [sigUrl, setSigUrl] = useState(null);
-  useEffect(() => {
-    if (!sig) { setSigUrl(null); return undefined; }
-    const u = URL.createObjectURL(sig);
-    setSigUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [sig]);
+  const sigUrl = useObjectUrl(sig);
   const [v, h] = String(options.position).split('_');
   return (
     <>

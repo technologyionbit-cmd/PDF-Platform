@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+/* Legacy editor (pre-Task 2) – behaviour unchanged; only styling/labels were updated. */
+/* eslint-disable react-hooks/exhaustive-deps */
+import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
 import * as pdfjsLib from "pdfjs-dist/build/pdf";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min?url";
@@ -8,10 +10,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 const EditPdfText = ({ file, onBack, onComplete }) => {
   const [pdfDoc, setPdfDoc] = useState(null);
   const [pageNum, setPageNum] = useState(1);
-  const [pageRendering, setPageRendering] = useState(false);
+  const [, setPageRendering] = useState(false);
   const [pageNumPending, setPageNumPending] = useState(null);
   const [textItems, setTextItems] = useState([]);
-  const [scale, setScale] = useState(1.5);
+  const [scale] = useState(1.5);
   const [modifications, setModifications] = useState({});
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(null);
@@ -79,7 +81,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
           try {
              const bgData = ctx.getImageData(Math.max(0, px - 2), Math.max(0, py - 2), 1, 1).data;
              bg = { r: bgData[0], g: bgData[1], b: bgData[2] };
-          } catch(e) {}
+          } catch { /* sampling the background colour is best-effort */ }
           
           let txtColor = { r: 0, g: 0, b: 0 };
           if (item.color && item.color.length >= 3) {

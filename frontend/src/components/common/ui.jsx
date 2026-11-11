@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 /* Small shared UI building blocks. Styles: styles/components.css */
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -52,7 +51,7 @@ export function Breadcrumbs({ items }) {
         {items.map((item, i) => {
           const last = i === items.length - 1;
           return (
-            <li key={item.label}>
+            <li key={`${i}-${item.label}`}>
               {last || !item.to ? (
                 <span aria-current={last ? 'page' : undefined}>{item.label}</span>
               ) : (

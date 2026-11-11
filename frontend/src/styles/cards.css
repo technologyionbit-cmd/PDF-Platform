@@ -24,12 +24,12 @@
 .tool-card-art {
   display: grid;
   place-items: center;
-  height: 112px;
+  height: 124px;
   border-radius: 10px;
   background: var(--art-stage);
   overflow: hidden;
 }
-.tool-card-lg .tool-card-art { height: 148px; }
+.tool-card-lg .tool-card-art { height: 164px; }
 .tool-card-body { display: grid; gap: 4px; padding-inline: 4px; padding-inline-end: 36px; }
 .tool-card-title { font-size: 1.0625rem; font-weight: var(--fh-weight-semibold); letter-spacing: -0.01em; }
 .tool-card-lg .tool-card-title { font-size: 1.1875rem; }

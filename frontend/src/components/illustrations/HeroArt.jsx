@@ -3,7 +3,7 @@
  * Fileaholic sheet (mint fold = transformed) with the tool actions around it.
  * Abstract shapes only – no fake file names, numbers or UI chrome.
  */
-import { Arrow, Badge, Marker, Sheet } from './primitives';
+import { Arrow, Marker, Sheet } from './primitives';
 
 export default function HeroArt() {
   return (
@@ -59,7 +59,6 @@ export default function HeroArt() {
         <rect className="a-line" x="344" y="313" width="70" height="6" rx="3" />
         <rect className="a-line" x="344" y="324" width="44" height="5" rx="2.5" />
       </g>
-      <g transform="translate(258 300)"><Badge x={0} y={0} text="1 FILE" tone="primary" /></g>
     </svg>
   );
 }

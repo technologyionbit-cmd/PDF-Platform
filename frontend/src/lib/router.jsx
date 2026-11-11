@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /*
  * Tiny History-API router (no dependency).
  * - <RouterProvider> tracks location and re-renders on push/replace/popstate.

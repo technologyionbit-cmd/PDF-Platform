@@ -87,7 +87,9 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
       setError(err.message || 'Failed to fetch user details');
     }
   };
-  useEffect(() => { load(); }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Fetch on open / when the user changes; state is set after the response.
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [userId]);
 
   const startEdit = () => {
     const u = details.user;

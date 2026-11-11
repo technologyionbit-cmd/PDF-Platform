@@ -111,8 +111,8 @@
 
 /* ---------------------------------------------------------------- Options */
 .options { display: grid; gap: 4px; }
-.option-note { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; padding: 10px 12px; border-radius: var(--fh-radius-md); background: var(--fh-color-bg-secondary); color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); line-height: 1.5; }
-.option-note .icon { color: var(--fh-color-primary); margin-top: 2px; }
+.option-note { position: relative; display: block; margin-bottom: 14px; padding: 10px 12px; padding-inline-start: 36px; border-radius: var(--fh-radius-md); background: var(--fh-color-bg-secondary); color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); line-height: 1.5; }
+.option-note > .icon { position: absolute; inset-inline-start: 12px; top: 12px; color: var(--fh-color-primary); }
 .option-note.is-warn { background: var(--fh-color-warning-subtle); color: var(--fh-color-warning); }
 .option-note.is-warn .icon { color: inherit; }
 .option-note strong { color: var(--fh-color-text); }

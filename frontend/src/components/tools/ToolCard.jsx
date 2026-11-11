@@ -10,7 +10,7 @@ export default function ToolCard({ tool, size = 'md', headingLevel = 3 }) {
   return (
     <Link to={toolPath(tool)} className={`tool-card tool-card-${size}`} data-tool={tool.id}>
       <span className="tool-card-art">
-        <ToolArt toolId={tool.id} size={size === 'lg' ? 148 : 112} />
+        <ToolArt toolId={tool.id} size={size === 'lg' ? 196 : 150} />
       </span>
       <span className="tool-card-body">
         <H className="tool-card-title">{tool.name}</H>

@@ -26,6 +26,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // Fetches the session from the server; state is set after the response.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
   }, [refresh]);
 

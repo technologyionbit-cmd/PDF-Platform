@@ -36,7 +36,6 @@ export const CATEGORIES = [
 ];
 
 const pdf1 = (label = 'PDF file') => [{ id: 'file', field: 'file', kind: 'pdf', multiple: false, min: 1, label }];
-const one = (files, id = 'file') => (files[id] || [])[0];
 
 const requireOnePdf = (message) => ({ files }) => ((files.file || []).length !== 1 ? message : null);
 

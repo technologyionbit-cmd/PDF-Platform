@@ -25,7 +25,7 @@
   font-weight: var(--fh-weight-semibold);
 }
 .eyebrow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fh-color-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fh-color-accent) 22%, transparent); }
-.hero h1 { margin-top: 20px; font-size: clamp(2.25rem, 1.4rem + 3.2vw, 3.6rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 14ch; }
+.hero h1 { margin-top: 20px; font-size: clamp(2.25rem, 1.4rem + 3.2vw, 3.6rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 16ch; }
 .hero-lead { margin-top: 20px; max-width: 52ch; color: var(--fh-color-text-secondary); font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem); line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .hero-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; list-style: none; }
@@ -33,7 +33,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 14px 4px 6px;
+  padding: 7px 14px;
   border: 1px solid var(--fh-color-border);
   border-radius: var(--fh-radius-pill);
   background: var(--fh-color-surface);
@@ -44,7 +44,7 @@
   transition: border-color var(--app-fast), transform var(--app-fast);
 }
 .quick-chip:hover { border-color: var(--fh-color-primary-border); color: var(--fh-color-text); transform: translateY(-1px); }
-.quick-chip .tool-art { width: 36px; height: 27px; border-radius: 999px; background: var(--art-stage); padding: 1px 3px; }
+.quick-chip .icon { color: var(--fh-color-primary); }
 .hero-visual { display: flex; justify-content: center; }
 .hero-art { width: 100%; max-width: 540px; height: auto; }
 

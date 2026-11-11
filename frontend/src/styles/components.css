@@ -431,8 +431,9 @@
   .responsive-table, .responsive-table tbody, .responsive-table tr, .responsive-table td { display: block; width: 100%; }
   .responsive-table tr { padding: 14px 16px; border-bottom: 1px solid var(--fh-color-border); }
   .responsive-table tbody tr:last-child { border-bottom: 0; }
-  .responsive-table td { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 5px 0; border: 0; text-align: start; }
-  .responsive-table td::before { content: attr(data-label); color: var(--fh-color-text-tertiary); font-size: var(--fh-text-xs); font-weight: var(--fh-weight-semibold); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
+  .responsive-table td { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; padding: 5px 0; border: 0; text-align: start; }
+  .responsive-table td > * { grid-column: 2; justify-self: start; max-width: 100%; }
+  .responsive-table td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 3; color: var(--fh-color-text-tertiary); font-size: var(--fh-text-xs); font-weight: var(--fh-weight-semibold); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
   .responsive-table td.cell-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
   .responsive-table td.cell-actions::before { content: none; }
   .responsive-table td.cell-actions > * + * { margin-inline-start: 0; }

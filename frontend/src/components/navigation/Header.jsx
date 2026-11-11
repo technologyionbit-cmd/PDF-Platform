@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import BrandLogo from '../BrandLogo';
 import Icon from '../common/Icon';
 import ToolArt from '../illustrations/ToolArt';
@@ -16,15 +17,25 @@ function initials(name = '', email = '') {
 }
 
 /** "Tools" mega menu (desktop). */
+/** Popover state that closes itself when the route changes. */
+function useRouteDisclosure() {
+  const { pathname } = useLocation();
+  const [openAt, setOpenAt] = useState(null);
+  const open = openAt === pathname;
+  const setOpen = useCallback((v) => setOpenAt((cur) => {
+    const next = typeof v === 'function' ? v(cur === pathname) : v;
+    return next ? pathname : null;
+  }), [pathname]);
+  return [open, setOpen];
+}
+
 function ToolsMenu() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRouteDisclosure();
   const wrap = useRef(null);
   const button = useRef(null);
   const id = useId();
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setOpen(false), [setOpen]);
   useDismiss(wrap, open, close, button);
-  const { pathname } = useLocation();
-  useEffect(() => { setOpen(false); }, [pathname]);
   return (
     <div className="popover-wrap" ref={wrap}>
       <button
@@ -68,14 +79,12 @@ function ToolsMenu() {
 }
 
 function UserMenu({ user, isAdmin, onLogout }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRouteDisclosure();
   const wrap = useRef(null);
   const button = useRef(null);
   const id = useId();
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setOpen(false), [setOpen]);
   useDismiss(wrap, open, close, button);
-  const { pathname } = useLocation();
-  useEffect(() => { setOpen(false); }, [pathname]);
   return (
     <div className="popover-wrap" ref={wrap}>
       <button
@@ -140,7 +149,9 @@ function MobileMenu({ open, onClose, user, isAdmin, onLogout }) {
     };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal: the sticky header uses backdrop-filter, which would otherwise become
+  // the containing block of this fixed-position panel.
+  return createPortal(
     <div className="mobile-menu" ref={ref} role="dialog" aria-modal="true" aria-label="Menu" id="mobile-menu">
       <div className="mobile-menu-top">
         <Link to="/" onClick={onClose} aria-label="Fileaholic home"><BrandLogo height={28} theme={resolved} /></Link>
@@ -203,7 +214,8 @@ function MobileMenu({ open, onClose, user, isAdmin, onLogout }) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -211,12 +223,9 @@ export default function Header() {
   const { user, isAdmin, logout, status } = useAuth();
   const { resolved } = useTheme();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useRouteDisclosure();
   const [scrolled, setScrolled] = useState(false);
-  const closeMobile = useCallback(() => setMobileOpen(false), []);
-
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  const closeMobile = useCallback(() => setMobileOpen(false), [setMobileOpen]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
