@@ -122,7 +122,7 @@ function UserMenu({ user, isAdmin, onLogout }) {
 }
 
 /** Full-screen mobile navigation (dialog with focus trap). */
-function MobileMenu({ open, onClose, user, isAdmin, onLogout }) {
+function MobileMenu({ open, onClose, user, isAdmin, onLogout, returnFocusRef }) {
   const ref = useRef(null);
   const { resolved } = useTheme();
   const [expanded, setExpanded] = useState(null);
@@ -130,6 +130,7 @@ function MobileMenu({ open, onClose, user, isAdmin, onLogout }) {
     if (!open) return undefined;
     const node = ref.current;
     const previous = document.activeElement;
+    const returnTo = returnFocusRef?.current;
     node.querySelector('button, a')?.focus();
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
@@ -145,9 +146,9 @@ function MobileMenu({ open, onClose, user, isAdmin, onLogout }) {
     return () => {
       node.removeEventListener('keydown', onKey);
       document.body.classList.remove('has-modal');
-      previous?.focus?.();
+      (returnTo || previous)?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open, onClose, returnFocusRef]);
   if (!open) return null;
   // Portal: the sticky header uses backdrop-filter, which would otherwise become
   // the containing block of this fixed-position panel.
@@ -225,6 +226,7 @@ export default function Header() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useRouteDisclosure();
   const [scrolled, setScrolled] = useState(false);
+  const menuBtnRef = useRef(null);
   const closeMobile = useCallback(() => setMobileOpen(false), [setMobileOpen]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -275,6 +277,7 @@ export default function Header() {
           )}
           <button
             type="button"
+            ref={menuBtnRef}
             className="icon-btn header-menu-btn"
             aria-label="Open menu"
             aria-expanded={mobileOpen}
@@ -285,7 +288,7 @@ export default function Header() {
           </button>
         </div>
       </div>
-      <MobileMenu open={mobileOpen} onClose={closeMobile} user={user} isAdmin={isAdmin} onLogout={handleLogout} />
+      <MobileMenu open={mobileOpen} onClose={closeMobile} user={user} isAdmin={isAdmin} onLogout={handleLogout} returnFocusRef={menuBtnRef} />
     </header>
   );
 }

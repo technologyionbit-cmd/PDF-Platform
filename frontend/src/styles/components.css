@@ -172,7 +172,7 @@
 }
 .input-affix-btn:hover { color: var(--fh-color-text); background: var(--fh-color-surface-sunken); }
 
-.range { width: 100%; accent-color: var(--fh-color-primary); }
+.range { width: 100%; height: 28px; margin: 0; accent-color: var(--fh-color-primary); cursor: pointer; }
 
 .search-field { position: relative; flex: 1 1 260px; min-width: 0; }
 .search-field input {
