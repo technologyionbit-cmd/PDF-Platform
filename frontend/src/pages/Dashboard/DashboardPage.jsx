@@ -11,35 +11,39 @@ import { Link, useNavigate } from '../../lib/router';
 import { postJson } from '../../services/api';
 import { secureDownload } from '../../services/download';
 import { getTool, POPULAR_TOOL_IDS, toolPath, TOOLS_BY_JOB_SLUG } from '../../config/tools';
-import { fileTypeLabel, formatDateTime, formatFileSize, formatRelative, parseServerDate, pluralise } from '../../utils/format';
+import { fileTypeLabel, formatDateTime, formatFileSize, formatNumber, formatRelative, parseServerDate } from '../../utils/format';
+import { useI18n, useT } from '../../i18n';
+import { toolText } from '../../i18n/tools';
 import NotFoundPage from '../NotFound/NotFoundPage';
 
 const SECTIONS = {
-  overview: { title: 'Overview', icon: 'grid' },
-  files: { title: 'My files', icon: 'folder' },
-  history: { title: 'Processing history', icon: 'history' },
-  notifications: { title: 'Notifications', icon: 'bell' },
-  profile: { title: 'Account', icon: 'user' },
+  overview: { titleKey: 'dash.overview', icon: 'grid' },
+  files: { titleKey: 'dash.files.title', icon: 'folder' },
+  history: { titleKey: 'dash.history.title', icon: 'history' },
+  notifications: { titleKey: 'nav.notifications', icon: 'bell' },
+  profile: { titleKey: 'dash.account', icon: 'user' },
 };
 
 const NOTIF_ICON = { success: 'check-circle', error: 'alert-circle', warning: 'alert-triangle', info: 'info' };
 
 function ToolBadge({ slug, name }) {
+  const t = useT();
   const tool = TOOLS_BY_JOB_SLUG[slug];
   return (
     <span className="tool-badge">
       <span className="tool-badge-art" aria-hidden="true">{tool ? <ToolArt toolId={tool.id} size={30} /> : <Icon name="file" size={16} />}</span>
-      <span>{tool ? tool.name : name || slug || 'Tool'}</span>
+      <span>{tool ? toolText(t, tool) : name || slug || t('dash.tool')}</span>
     </span>
   );
 }
 
 function LoadState({ loading, error, onRetry, children }) {
+  const { t, tm } = useI18n();
   if (loading) return <PageLoader />;
   if (error) {
     return (
-      <Alert tone="error" title="Couldn’t load this page" action={onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Try again</button>}>
-        {error.message}
+      <Alert tone="error" title={t('dash.loadError')} action={onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>{t('error.retry')}</button>}>
+        {tm(error.message)}
       </Alert>
     );
   }
@@ -48,6 +52,7 @@ function LoadState({ loading, error, onRetry, children }) {
 
 // ------------------------------------------------------------------ Overview
 function Overview({ user, files, history, notifications }) {
+  const t = useT();
   const fileList = files.data?.files || [];
   const jobs = history.data?.jobs || [];
   const notes = notifications.data?.notifications || [];
@@ -55,51 +60,51 @@ function Overview({ user, files, history, notifications }) {
   const completed = jobs.filter((j) => j.status === 'completed').length;
   const failed = jobs.filter((j) => j.status === 'failed').length;
   const unread = notes.filter((n) => Number(n.is_read) !== 1).length;
-  const first = (user.name || '').split(/\s+/)[0] || 'there';
+  const first = (user.name || '').split(/\s+/)[0] || '';
   const loading = files.loading || history.loading || notifications.loading;
   return (
     <>
-      <PageHeader title={`Hello, ${first}`} description="Here’s what’s happening with your documents." actions={<Link to="/tools" className="btn btn-primary"><Icon name="plus" size={18} /> New task</Link>} />
+      <PageHeader title={first ? t('dash.hello', { name: first }) : t('dash.helloNoName')} description={t('dash.helloSub')} actions={<Link to="/tools" className="btn btn-primary"><Icon name="plus" size={18} /> {t('dash.newTask')}</Link>} />
       {loading && !files.data ? <PageLoader /> : (
         <>
           <div className="stat-grid">
             <Link to="/dashboard/files" className="stat-card">
               <span className="stat-icon"><Icon name="folder" size={20} /></span>
-              <span className="stat-value">{fileList.length}</span>
-              <span className="stat-label">Files · {formatFileSize(storage)}</span>
+              <span className="stat-value">{formatNumber(fileList.length)}</span>
+              <span className="stat-label">{t('dash.stat.files', { size: formatFileSize(storage) })}</span>
             </Link>
             <Link to="/dashboard/history" className="stat-card">
               <span className="stat-icon is-success"><Icon name="check-circle" size={20} /></span>
-              <span className="stat-value">{completed}</span>
-              <span className="stat-label">Completed jobs</span>
+              <span className="stat-value">{formatNumber(completed)}</span>
+              <span className="stat-label">{t('dash.stat.completed')}</span>
             </Link>
             <Link to="/dashboard/history?status=failed" className="stat-card">
               <span className="stat-icon is-error"><Icon name="alert-circle" size={20} /></span>
-              <span className="stat-value">{failed}</span>
-              <span className="stat-label">Failed jobs</span>
+              <span className="stat-value">{formatNumber(failed)}</span>
+              <span className="stat-label">{t('dash.stat.failed')}</span>
             </Link>
             <Link to="/dashboard/notifications" className="stat-card">
               <span className="stat-icon is-info"><Icon name="bell" size={20} /></span>
-              <span className="stat-value">{unread}</span>
-              <span className="stat-label">Unread notifications</span>
+              <span className="stat-value">{formatNumber(unread)}</span>
+              <span className="stat-label">{t('dash.stat.unread')}</span>
             </Link>
           </div>
-          <p className="stat-footnote">Job counts cover your most recent processing history.</p>
+          <p className="stat-footnote">{t('dash.stat.footnote')}</p>
 
           <div className="overview-grid">
             <section className="card" aria-labelledby="recent-files">
               <div className="card-head">
-                <h2 id="recent-files" className="card-title">Recent files</h2>
-                <Link to="/dashboard/files" className="link-arrow">All files <Icon name="arrow-right" size={15} /></Link>
+                <h2 id="recent-files" className="card-title">{t('dash.recentFiles')}</h2>
+                <Link to="/dashboard/files" className="link-arrow">{t('dash.allFiles')} <Icon name="arrow-right" size={15} /></Link>
               </div>
               {fileList.length === 0 ? (
-                <EmptyState art="files" title="No files yet" action={<Link to="/tools" className="btn btn-secondary btn-sm">Open a tool</Link>}>Processed files appear here.</EmptyState>
+                <EmptyState art="files" title={t('dash.noFilesYet')} action={<Link to="/tools" className="btn btn-secondary btn-sm">{t('dash.openTool')}</Link>}>{t('dash.noFilesYetText')}</EmptyState>
               ) : (
                 <ul className="mini-list">
                   {fileList.slice(0, 5).map((f) => (
                     <li key={f.id}>
                       <span className="file-chip">{fileTypeLabel(f.mime_type, f.original_name)}</span>
-                      <span className="mini-list-main"><span className="truncate">{f.original_name}</span><small>{formatFileSize(f.file_size)} · {formatRelative(f.created_at)}</small></span>
+                      <span className="mini-list-main"><span className="truncate" dir="auto">{f.original_name}</span><small>{formatFileSize(f.file_size)} · {formatRelative(f.created_at)}</small></span>
                     </li>
                   ))}
                 </ul>
@@ -107,11 +112,11 @@ function Overview({ user, files, history, notifications }) {
             </section>
             <section className="card" aria-labelledby="recent-activity">
               <div className="card-head">
-                <h2 id="recent-activity" className="card-title">Recent activity</h2>
-                <Link to="/dashboard/history" className="link-arrow">History <Icon name="arrow-right" size={15} /></Link>
+                <h2 id="recent-activity" className="card-title">{t('dash.recentActivity')}</h2>
+                <Link to="/dashboard/history" className="link-arrow">{t('nav.history')} <Icon name="arrow-right" size={15} /></Link>
               </div>
               {jobs.length === 0 ? (
-                <EmptyState art="history" title="No activity yet">Your processing jobs will be listed here.</EmptyState>
+                <EmptyState art="history" title={t('dash.noActivity')}>{t('dash.noActivityText')}</EmptyState>
               ) : (
                 <ul className="mini-list">
                   {jobs.slice(0, 5).map((j) => (
@@ -126,11 +131,11 @@ function Overview({ user, files, history, notifications }) {
           </div>
 
           <section className="card" aria-labelledby="quick-tools">
-            <h2 id="quick-tools" className="card-title">Quick start</h2>
+            <h2 id="quick-tools" className="card-title">{t('dash.quickStart')}</h2>
             <ul className="quick-tools">
               {POPULAR_TOOL_IDS.map((id) => {
-                const t = getTool(id);
-                return <li key={id}><Link to={toolPath(t)} className="quick-tool"><ToolArt toolId={id} size={56} /><span>{t.name}</span></Link></li>;
+                const tool = getTool(id);
+                return <li key={id}><Link to={toolPath(tool)} className="quick-tool"><ToolArt toolId={id} size={56} /><span>{toolText(t, tool)}</span></Link></li>;
               })}
             </ul>
           </section>
@@ -142,6 +147,7 @@ function Overview({ user, files, history, notifications }) {
 
 // ------------------------------------------------------------------ Files
 function Files({ files }) {
+  const { t, tm } = useI18n();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('all');
   const [sort, setSort] = useState('newest');
@@ -152,8 +158,8 @@ function Files({ files }) {
   const list = useMemo(() => files.data?.files || [], [files.data]);
   const types = useMemo(() => [...new Set(list.map((f) => fileTypeLabel(f.mime_type, f.original_name)))].sort(), [list]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const out = list.filter((f) => (!q || String(f.original_name).toLowerCase().includes(q)) && (type === 'all' || fileTypeLabel(f.mime_type, f.original_name) === type));
+    const q = query.trim().toLocaleLowerCase();
+    const out = list.filter((f) => (!q || String(f.original_name).toLocaleLowerCase().includes(q)) && (type === 'all' || fileTypeLabel(f.mime_type, f.original_name) === type));
     const by = {
       newest: (a, b) => (parseServerDate(b.created_at) || 0) - (parseServerDate(a.created_at) || 0),
       oldest: (a, b) => (parseServerDate(a.created_at) || 0) - (parseServerDate(b.created_at) || 0),
@@ -167,11 +173,11 @@ function Files({ files }) {
     setDeleting(true);
     try {
       await postJson('delete_file.php', { file_id: confirm.id });
-      setMessage({ tone: 'success', text: `“${confirm.original_name}” was deleted.` });
+      setMessage({ tone: 'success', text: t('dash.files.deleted', { name: confirm.original_name }) });
       setConfirm(null);
       files.reload();
     } catch (err) {
-      setMessage({ tone: 'error', text: err.message || 'Failed to delete file' });
+      setMessage({ tone: 'error', text: tm(err.message) || t('dash.files.deleteFailed') });
       setConfirm(null);
     } finally {
       setDeleting(false);
@@ -183,67 +189,69 @@ function Files({ files }) {
     try {
       await secureDownload(f.download_url, f.original_name);
     } catch (err) {
-      setMessage({ tone: 'error', text: `Download failed: ${err.message}` });
+      setMessage({ tone: 'error', text: t('dash.files.downloadFailed', { error: tm(err.message) }) });
     } finally {
       setDownloading(null);
     }
   };
 
+  const countText = shown.length !== list.length ? t('dash.files.countOf', { shown: t('count.files', { count: shown.length }), total: formatNumber(list.length) }) : t('count.files', { count: shown.length });
+
   return (
     <>
-      <PageHeader title="My files" description="Every result you’ve processed. Only you can download these files." />
+      <PageHeader title={t('dash.files.title')} description={t('dash.files.sub')} />
       {message && <Alert tone={message.tone} onClose={() => setMessage(null)}>{message.text}</Alert>}
       <LoadState loading={files.loading && !files.data} error={!files.data && files.error} onRetry={files.reload}>
         {list.length === 0 ? (
-          <EmptyState art="files" title="No files uploaded yet" action={<Link to="/tools" className="btn btn-primary">Process your first file</Link>}>
-            Files you create with any tool are saved here automatically.
+          <EmptyState art="files" title={t('dash.files.empty')} action={<Link to="/tools" className="btn btn-primary">{t('dash.files.emptyAction')}</Link>}>
+            {t('dash.files.emptyText')}
           </EmptyState>
         ) : (
           <>
             <div className="table-toolbar">
               <div className="search-field search-field-sm">
                 <Icon name="search" size={17} className="search-field-icon" />
-                <label htmlFor="files-search" className="visually-hidden">Search files</label>
-                <input id="files-search" type="search" placeholder="Search by file name" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <label htmlFor="files-search" className="visually-hidden">{t('dash.files.search')}</label>
+                <input id="files-search" type="search" placeholder={t('dash.files.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
               <div className="select-wrap">
-                <label htmlFor="files-type" className="visually-hidden">File type</label>
+                <label htmlFor="files-type" className="visually-hidden">{t('dash.files.type')}</label>
                 <select id="files-type" className="select" value={type} onChange={(e) => setType(e.target.value)}>
-                  <option value="all">All types</option>
-                  {types.map((t) => <option key={t} value={t}>{t}</option>)}
+                  <option value="all">{t('dash.files.allTypes')}</option>
+                  {types.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               </div>
               <div className="select-wrap">
-                <label htmlFor="files-sort" className="visually-hidden">Sort</label>
+                <label htmlFor="files-sort" className="visually-hidden">{t('dash.files.sort')}</label>
                 <select id="files-sort" className="select" value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                  <option value="name">Name (A–Z)</option>
-                  <option value="size">Largest first</option>
+                  <option value="newest">{t('dash.files.newest')}</option>
+                  <option value="oldest">{t('dash.files.oldest')}</option>
+                  <option value="name">{t('dash.files.byName')}</option>
+                  <option value="size">{t('dash.files.bySize')}</option>
                 </select>
               </div>
             </div>
-            <p className="table-count" aria-live="polite">{pluralise(shown.length, 'file')}{shown.length !== list.length ? ` of ${list.length}` : ''}</p>
+            <p className="table-count" aria-live="polite">{countText}</p>
             {shown.length === 0 ? (
-              <EmptyState art="search" title="No files match">Try another name or file type.</EmptyState>
+              <EmptyState art="search" title={t('dash.files.noMatch')}>{t('dash.files.noMatchText')}</EmptyState>
             ) : (
               <div className="table-wrap">
                 <table className="data-table responsive-table">
-                  <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Size</th><th scope="col">Created</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
+                  <thead><tr><th scope="col">{t('dash.col.name')}</th><th scope="col">{t('dash.col.type')}</th><th scope="col">{t('dash.col.size')}</th><th scope="col">{t('dash.col.created')}</th><th scope="col"><span className="visually-hidden">{t('dash.col.actions')}</span></th></tr></thead>
                   <tbody>
                     {shown.map((f) => (
                       <tr key={f.id}>
-                        <td data-label="Name"><span className="cell-file"><span className="file-chip">{fileTypeLabel(f.mime_type, f.original_name)}</span><span className="truncate" title={f.original_name}>{f.original_name}</span></span></td>
-                        <td data-label="Type">{fileTypeLabel(f.mime_type, f.original_name)}</td>
-                        <td data-label="Size">{formatFileSize(f.file_size)}</td>
-                        <td data-label="Created">{formatDateTime(f.created_at)}</td>
+                        <td data-label={t('dash.col.name')}><span className="cell-file"><span className="file-chip">{fileTypeLabel(f.mime_type, f.original_name)}</span><span className="truncate" dir="auto" title={f.original_name}>{f.original_name}</span></span></td>
+                        <td data-label={t('dash.col.type')}>{fileTypeLabel(f.mime_type, f.original_name)}</td>
+                        <td data-label={t('dash.col.size')}>{formatFileSize(f.file_size)}</td>
+                        <td data-label={t('dash.col.created')}>{formatDateTime(f.created_at)}</td>
                         <td className="cell-actions">
                           {f.download_url && (
                             <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(f)} disabled={downloading === f.id}>
-                              {downloading === f.id ? <Spinner size={15} /> : <Icon name="download" size={16} />} Download
+                              {downloading === f.id ? <Spinner size={15} /> : <Icon name="download" size={16} />} {t('result.download')}
                             </button>
                           )}
-                          <button type="button" className="icon-btn icon-btn-sm icon-btn-danger" onClick={() => setConfirm(f)} aria-label={`Delete ${f.original_name}`}>
+                          <button type="button" className="icon-btn icon-btn-sm icon-btn-danger" onClick={() => setConfirm(f)} aria-label={t('dash.files.deleteLabel', { name: f.original_name })}>
                             <Icon name="trash" size={16} />
                           </button>
                         </td>
@@ -256,8 +264,8 @@ function Files({ files }) {
           </>
         )}
       </LoadState>
-      <ConfirmDialog open={Boolean(confirm)} title="Delete this file?" confirmLabel="Delete file" busy={deleting} onConfirm={doDelete} onCancel={() => setConfirm(null)}>
-        <p><strong className="break-all">{confirm?.original_name}</strong> will be permanently deleted. This action cannot be undone.</p>
+      <ConfirmDialog open={Boolean(confirm)} title={t('dash.files.confirmTitle')} confirmLabel={t('dash.files.confirmButton')} busy={deleting} onConfirm={doDelete} onCancel={() => setConfirm(null)}>
+        <p><strong className="break-all" dir="auto">{confirm?.original_name}</strong> {t('dash.files.confirmText')}</p>
       </ConfirmDialog>
     </>
   );
@@ -265,52 +273,55 @@ function Files({ files }) {
 
 // ------------------------------------------------------------------ History
 function History({ history }) {
+  const { t, tm } = useI18n();
   const initial = new URLSearchParams(window.location.search).get('status') || 'all';
   const [status, setStatus] = useState(initial);
   const [query, setQuery] = useState('');
   const jobs = history.data?.jobs || [];
-  const shown = jobs.filter((j) => (status === 'all' || j.status === status) && (!query.trim() || `${j.tool_name} ${j.operation_type}`.toLowerCase().includes(query.trim().toLowerCase())));
+  const toolLabel = (j) => { const tool = TOOLS_BY_JOB_SLUG[j.tool_slug]; return tool ? toolText(t, tool) : j.tool_name || ''; };
+  const q = query.trim().toLocaleLowerCase();
+  const shown = jobs.filter((j) => (status === 'all' || j.status === status) && (!q || `${j.tool_name} ${toolLabel(j)} ${j.operation_type}`.toLocaleLowerCase().includes(q)));
   const duration = (j) => {
     const a = parseServerDate(j.started_at || j.created_at); const b = parseServerDate(j.completed_at);
     if (!a || !b) return '–';
     const s = Math.max(0, Math.round((b - a) / 1000));
-    return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+    return s < 60 ? t('dash.history.seconds', { s: formatNumber(s) }) : t('dash.history.minutes', { m: formatNumber(Math.floor(s / 60)), s: formatNumber(s % 60) });
   };
   return (
     <>
-      <PageHeader title="Processing history" description="Every job you’ve run, newest first." />
+      <PageHeader title={t('dash.history.title')} description={t('dash.history.sub')} />
       <LoadState loading={history.loading && !history.data} error={!history.data && history.error} onRetry={history.reload}>
         {jobs.length === 0 ? (
-          <EmptyState art="history" title="No processing jobs found" action={<Link to="/tools" className="btn btn-primary">Browse tools</Link>}>Run any tool and the job will show up here.</EmptyState>
+          <EmptyState art="history" title={t('dash.history.empty')} action={<Link to="/tools" className="btn btn-primary">{t('notFound.browse')}</Link>}>{t('dash.history.emptyText')}</EmptyState>
         ) : (
           <>
             <div className="table-toolbar">
               <div className="search-field search-field-sm">
                 <Icon name="search" size={17} className="search-field-icon" />
-                <label htmlFor="history-search" className="visually-hidden">Search history</label>
-                <input id="history-search" type="search" placeholder="Search by tool or file" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <label htmlFor="history-search" className="visually-hidden">{t('dash.history.search')}</label>
+                <input id="history-search" type="search" placeholder={t('dash.history.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
-              <div className="chip-row" role="group" aria-label="Filter by status">
+              <div className="chip-row" role="group" aria-label={t('dash.history.filter')}>
                 {['all', 'completed', 'failed', 'processing'].map((s) => (
-                  <button key={s} type="button" className={`chip ${status === s ? 'is-active' : ''}`} aria-pressed={status === s} onClick={() => setStatus(s)}>
-                    {s === 'all' ? 'All' : s[0].toUpperCase() + s.slice(1)}
+                  <button key={s} type="button" data-status={s} className={`chip ${status === s ? 'is-active' : ''}`} aria-pressed={status === s} onClick={() => setStatus(s)}>
+                    {s === 'all' ? t('dash.all') : t(`status.${s}`)}
                   </button>
                 ))}
               </div>
             </div>
-            <p className="table-count" aria-live="polite">{pluralise(shown.length, 'job')}</p>
-            {shown.length === 0 ? <EmptyState art="search" title="No jobs match these filters" /> : (
+            <p className="table-count" aria-live="polite">{t('count.jobs', { count: shown.length })}</p>
+            {shown.length === 0 ? <EmptyState art="search" title={t('dash.history.noMatch')} /> : (
               <div className="table-wrap">
                 <table className="data-table responsive-table">
-                  <thead><tr><th scope="col">Tool</th><th scope="col">File</th><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Duration</th></tr></thead>
+                  <thead><tr><th scope="col">{t('dash.col.tool')}</th><th scope="col">{t('dash.col.file')}</th><th scope="col">{t('dash.col.status')}</th><th scope="col">{t('dash.col.started')}</th><th scope="col">{t('dash.col.duration')}</th></tr></thead>
                   <tbody>
                     {shown.map((j) => (
                       <tr key={j.job_id}>
-                        <td data-label="Tool"><ToolBadge slug={j.tool_slug} name={j.tool_name} /></td>
-                        <td data-label="File"><span className="truncate" title={j.operation_type}>{j.operation_type || '–'}</span>{j.status === 'failed' && j.error_message && <small className="cell-error">{j.error_message}</small>}</td>
-                        <td data-label="Status"><StatusBadge status={j.status} /></td>
-                        <td data-label="Started">{formatDateTime(j.created_at)}</td>
-                        <td data-label="Duration">{duration(j)}</td>
+                        <td data-label={t('dash.col.tool')}><ToolBadge slug={j.tool_slug} name={j.tool_name} /></td>
+                        <td data-label={t('dash.col.file')}><span className="truncate" dir="auto" title={j.operation_type}>{j.operation_type || '–'}</span>{j.status === 'failed' && j.error_message && <small className="cell-error">{tm(j.error_message)}</small>}</td>
+                        <td data-label={t('dash.col.status')}><StatusBadge status={j.status} /></td>
+                        <td data-label={t('dash.col.started')}>{formatDateTime(j.created_at)}</td>
+                        <td data-label={t('dash.col.duration')}>{duration(j)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -326,30 +337,32 @@ function History({ history }) {
 
 // ------------------------------------------------------------------ Notifications
 function Notifications({ notifications }) {
+  const { t, tm } = useI18n();
   const [filter, setFilter] = useState('all');
   const list = notifications.data?.notifications || [];
   const shown = list.filter((n) => filter === 'all' || (filter === 'unread' ? Number(n.is_read) !== 1 : n.type === filter));
+  const filters = [['all', t('dash.all')], ['unread', t('dash.notif.unread')], ['success', t('dash.notif.success')], ['error', t('dash.notif.errors')], ['warning', t('dash.notif.warnings')], ['info', t('dash.notif.info')]];
   return (
     <>
-      <PageHeader title="Notifications" description="Updates about your jobs and messages from the Fileaholic team (latest 50)." />
+      <PageHeader title={t('nav.notifications')} description={t('dash.notif.sub')} />
       <LoadState loading={notifications.loading && !notifications.data} error={!notifications.data && notifications.error} onRetry={notifications.reload}>
         {list.length === 0 ? (
-          <EmptyState art="notifications" title="You have no notifications">We’ll let you know here when something needs your attention.</EmptyState>
+          <EmptyState art="notifications" title={t('dash.notif.empty')}>{t('dash.notif.emptyText')}</EmptyState>
         ) : (
           <>
-            <div className="chip-row" role="group" aria-label="Filter notifications">
-              {[['all', 'All'], ['unread', 'Unread'], ['success', 'Success'], ['error', 'Errors'], ['warning', 'Warnings'], ['info', 'Info']].map(([v, l]) => (
-                <button key={v} type="button" className={`chip ${filter === v ? 'is-active' : ''}`} aria-pressed={filter === v} onClick={() => setFilter(v)}>{l}</button>
+            <div className="chip-row" role="group" aria-label={t('dash.notif.filter')}>
+              {filters.map(([v, l]) => (
+                <button key={v} type="button" data-filter={v} className={`chip ${filter === v ? 'is-active' : ''}`} aria-pressed={filter === v} onClick={() => setFilter(v)}>{l}</button>
               ))}
             </div>
-            {shown.length === 0 ? <EmptyState art="notifications" title="Nothing here" /> : (
+            {shown.length === 0 ? <EmptyState art="notifications" title={t('dash.notif.nothing')} /> : (
               <ul className="notif-list">
                 {shown.map((n) => (
                   <li key={n.id} className={`notif notif-${n.type} ${Number(n.is_read) === 1 ? '' : 'is-unread'}`}>
                     <span className="notif-icon"><Icon name={NOTIF_ICON[n.type] || 'info'} size={20} /></span>
                     <div className="notif-body">
-                      <h3>{n.title}{Number(n.is_read) !== 1 && <span className="visually-hidden"> (unread)</span>}</h3>
-                      <p>{n.message}</p>
+                      <h3 dir="auto">{tm(n.title)}{Number(n.is_read) !== 1 && <span className="visually-hidden"> {t('dash.notif.unreadMarker')}</span>}</h3>
+                      <p dir="auto">{tm(n.message)}</p>
                       <time dateTime={parseServerDate(n.created_at)?.toISOString()}>{formatRelative(n.created_at)}</time>
                     </div>
                   </li>
@@ -365,41 +378,42 @@ function Notifications({ notifications }) {
 
 // ------------------------------------------------------------------ Profile
 function Profile({ user }) {
+  const t = useT();
   const { logout } = useAuth();
   const navigate = useNavigate();
   return (
     <>
-      <PageHeader title="Account" description="Your profile and preferences." />
+      <PageHeader title={t('dash.account')} description={t('dash.profile.sub')} />
       <div className="settings-grid">
         <section className="card" aria-labelledby="profile-title">
-          <h2 id="profile-title" className="card-title">Profile</h2>
+          <h2 id="profile-title" className="card-title">{t('dash.profile.title')}</h2>
           <div className="profile-head">
             <span className="avatar avatar-lg" aria-hidden="true">{(user.name || user.email || '?').trim()[0].toUpperCase()}</span>
             <div>
               <p className="profile-name">{user.name}</p>
-              <p className="profile-email">{user.email}</p>
+              <p className="profile-email" dir="ltr">{user.email}</p>
             </div>
           </div>
           <dl className="detail-list">
-            <div><dt>Name</dt><dd>{user.name}</dd></div>
-            <div><dt>Email</dt><dd className="break-all">{user.email}</dd></div>
-            <div><dt>Role</dt><dd><span className={`badge ${user.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{user.role}</span></dd></div>
+            <div><dt>{t('auth.name')}</dt><dd>{user.name}</dd></div>
+            <div><dt>{t('auth.email')}</dt><dd className="break-all" dir="ltr">{user.email}</dd></div>
+            <div><dt>{t('dash.profile.role')}</dt><dd><span className={`badge ${user.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{t(`role.${user.role}`)}</span></dd></div>
           </dl>
         </section>
         <section className="card" aria-labelledby="prefs-title">
-          <h2 id="prefs-title" className="card-title">Preferences</h2>
+          <h2 id="prefs-title" className="card-title">{t('dash.profile.prefs')}</h2>
           <ThemeSegmented name="theme-settings" />
-          <p className="option-hint">Saved in this browser.</p>
-          <Field label="Language"><LanguageSelect /></Field>
-          <p className="option-hint">Arabic, French and Spanish are coming soon.</p>
+          <p className="option-hint">{t('dash.profile.savedHere')}</p>
+          <Field label={t('lang.label')}><LanguageSelect /></Field>
+          <p className="option-hint">{t('dash.profile.savedHere')}</p>
         </section>
         <section className="card" aria-labelledby="security-title">
-          <h2 id="security-title" className="card-title">Security</h2>
-          <p className="card-text">To change your password, we’ll email you a reset code.</p>
-          <Link to="/forgot-password" className="btn btn-secondary"><Icon name="key" size={17} /> Reset password</Link>
+          <h2 id="security-title" className="card-title">{t('dash.profile.security')}</h2>
+          <p className="card-text">{t('dash.profile.resetText')}</p>
+          <Link to="/forgot-password" className="btn btn-secondary"><Icon name="key" size={17} /> {t('auth.reset.title')}</Link>
           <div className="divider" />
-          <p className="card-text">Signed in on this browser.</p>
-          <button type="button" className="btn btn-ghost" onClick={async () => { await logout(); navigate('/'); }}><Icon name="log-out" size={17} /> Log out</button>
+          <p className="card-text">{t('dash.profile.signedIn')}</p>
+          <button type="button" className="btn btn-ghost" onClick={async () => { await logout(); navigate('/'); }}><Icon name="log-out" size={17} /> {t('nav.logout')}</button>
         </section>
       </div>
     </>
@@ -407,9 +421,10 @@ function Profile({ user }) {
 }
 
 export default function DashboardPage({ section = 'overview' }) {
+  const t = useT();
   const { user, isAdmin } = useAuth();
   const meta = SECTIONS[section];
-  useDocumentTitle(meta ? meta.title : 'Dashboard');
+  useDocumentTitle(meta ? t(meta.titleKey) : t('nav.dashboard'));
   const needFiles = section === 'overview' || section === 'files';
   const needHistory = section === 'overview' || section === 'history';
   const files = useApi('my_files.php', null, { enabled: Boolean(meta) && needFiles });
@@ -418,15 +433,15 @@ export default function DashboardPage({ section = 'overview' }) {
   if (!meta) return <NotFoundPage />;
   const unread = (notifications.data?.notifications || []).filter((n) => Number(n.is_read) !== 1).length;
   const nav = [
-    { to: '/dashboard', label: 'Overview', icon: 'grid', end: true },
-    { to: '/dashboard/files', label: 'My files', icon: 'folder' },
-    { to: '/dashboard/history', label: 'History', icon: 'history' },
-    { to: '/dashboard/notifications', label: 'Notifications', icon: 'bell', badge: unread },
-    { to: '/dashboard/profile', label: 'Account', icon: 'user' },
+    { to: '/dashboard', label: t('dash.overview'), icon: 'grid', end: true },
+    { to: '/dashboard/files', label: t('nav.myFiles'), icon: 'folder' },
+    { to: '/dashboard/history', label: t('nav.history'), icon: 'history' },
+    { to: '/dashboard/notifications', label: t('nav.notifications'), icon: 'bell', badge: unread },
+    { to: '/dashboard/profile', label: t('dash.account'), icon: 'user' },
   ];
-  const footerNav = isAdmin ? [{ to: '/admin', label: 'Admin panel', icon: 'shield' }] : null;
+  const footerNav = isAdmin ? [{ to: '/admin', label: t('nav.adminPanel'), icon: 'shield' }] : null;
   return (
-    <AppLayout label="Dashboard" nav={nav} footerNav={footerNav}>
+    <AppLayout label={t('nav.dashboard')} nav={nav} footerNav={footerNav}>
       {section === 'overview' && <Overview user={user} files={files} history={history} notifications={notifications} />}
       {section === 'files' && <Files files={files} />}
       {section === 'history' && <History history={history} />}

@@ -1,9 +1,12 @@
 import Icon from '../common/Icon';
 import SpotArt from '../illustrations/SpotArt';
 import { Link } from '../../lib/router';
+import { useI18n } from '../../i18n';
+import { toolText } from '../../i18n/tools';
 
 // Backend wording for a missing dependency ("Ghostscript was not found.",
 // "Conversion service is not configured.", "PDF conversion is not available."…).
+// Matched on the original English server text, before translation.
 const UNAVAILABLE = /ghostscript|not configured|conversion service|not installed|api key|convert_?api|unavailable|is not available/i;
 
 /**
@@ -12,28 +15,31 @@ const UNAVAILABLE = /ghostscript|not configured|conversion service|not installed
  * reports that the dependency is missing – they are never silently hidden.
  */
 export default function ErrorPanel({ tool, error, onRetry, onBack }) {
+  const { t, tm, lang } = useI18n();
   const external = tool.engine === 'ghostscript' || tool.engine === 'convertapi';
   const unavailable = external && (UNAVAILABLE.test(error.message || '') || error.status === 503);
   const sessionExpired = error.status === 401;
+  const name = toolText(t, tool);
+  const message = error.message ? tm(error.message) : t('error.generic');
+  const untranslated = lang !== 'en' && error.message && message === error.message;
   return (
     <div className="error-panel" role="alert">
       <SpotArt name={unavailable ? 'locked' : 'error'} size={150} />
-      <h2>{unavailable ? `${tool.name} is unavailable right now` : sessionExpired ? 'Please log in again' : 'Something went wrong'}</h2>
-      <p className="error-panel-message">{error.message || 'The file could not be processed.'}</p>
+      <h2>{unavailable ? t('error.unavailableTitle', { tool: name }) : sessionExpired ? t('error.loginAgain') : t('error.title')}</h2>
+      <p className="error-panel-message" lang={untranslated ? 'en' : undefined} dir={untranslated ? 'ltr' : undefined}>{message}</p>
       {unavailable && (
         <p className="error-panel-note">
-          This tool needs {tool.engine === 'ghostscript' ? 'a PDF rendering component (Ghostscript)' : 'a document conversion service'} that
-          is not set up on this server. Your files were not changed. Please try again later or contact the site administrator.
+          {tool.engine === 'ghostscript' ? t('error.needsGhostscript') : t('error.needsConverter')}
         </p>
       )}
       <div className="error-panel-actions">
         {sessionExpired ? (
-          <Link to={`/login?next=${encodeURIComponent(`/tools/${tool.id}`)}`} className="btn btn-primary"><Icon name="log-in" size={18} /> Log in</Link>
+          <Link to={`/login?next=${encodeURIComponent(`/tools/${tool.id}`)}`} className="btn btn-primary"><Icon name="log-in" size={18} /> {t('nav.login')}</Link>
         ) : (
-          <button type="button" className="btn btn-primary" onClick={onRetry}><Icon name="refresh" size={18} /> Try again</button>
+          <button type="button" className="btn btn-primary" onClick={onRetry}><Icon name="refresh" size={18} /> {t('error.retry')}</button>
         )}
-        <button type="button" className="btn btn-secondary" onClick={onBack}><Icon name="arrow-left" size={18} /> Back to files &amp; settings</button>
-        <Link to="/tools" className="btn btn-ghost">All tools</Link>
+        <button type="button" className="btn btn-secondary" onClick={onBack}><Icon name="arrow-left" size={18} /> {t('error.back')}</button>
+        <Link to="/tools" className="btn btn-ghost">{t('result.allTools')}</Link>
       </div>
     </div>
   );

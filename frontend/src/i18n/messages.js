@@ -1,0 +1,78 @@
+/*
+ * Translation of English messages that come from outside the UI layer:
+ * backend API responses, stored notifications, registry validation and
+ * page-range parsing. The backend stays English-only (no API change).
+ *
+ * A locale defines entries whose key starts with "msg:" followed by the English
+ * template, e.g.
+ *   'msg:End page cannot exceed {n}.': 'La page de fin ne peut pas dépasser {n}.'
+ * Placeholders match any text. Special placeholders:
+ *   {tool}   – an English tool name, replaced with the translated tool name
+ *   {detail} – a nested message, translated recursively
+ * Unknown messages are returned unchanged (still readable English).
+ */
+import { TOOLS } from '../config/tools';
+
+const compiled = new WeakMap(); // dict -> [{ re, names, template }]
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function compile(dict) {
+  if (compiled.has(dict)) return compiled.get(dict);
+  const list = Object.keys(dict)
+    .filter((k) => k.startsWith('msg:'))
+    .map((k) => {
+      const template = k.slice(4);
+      const names = [];
+      const src = template.split(/(\{\w+\})/).map((part) => {
+        const m = /^\{(\w+)\}$/.exec(part);
+        if (m) { names.push(m[1]); return '([\\s\\S]+?)'; }
+        return escapeRe(part);
+      }).join('');
+      return { key: k, names, re: new RegExp(`^${src}$`), exact: names.length === 0 ? template : null };
+    })
+    // Exact strings first, then templates with more literal text.
+    .sort((a, b) => (a.exact ? -1 : 0) - (b.exact ? -1 : 0) || b.key.length - a.key.length);
+  compiled.set(dict, list);
+  return list;
+}
+
+const TOOL_BY_ENGLISH_NAME = new Map(TOOLS.map((tool) => [tool.name.toLowerCase(), tool]));
+// Names stored in the backend `tools` table (used in notification text) that differ from the registry.
+const DB_ALIASES = {
+  'delete pages': 'delete-pages', 'edit metadata': 'edit-metadata', 'image to pdf': 'add-image-to-pdf',
+  'page numbers': 'add-page-numbers', 'pdf to grayscale': 'pdf-to-grayscale', 'search pdf': 'search-pdf',
+  watermark: 'watermark-pdf', 'pdf to image': 'pdf-to-jpg',
+};
+for (const [alias, id] of Object.entries(DB_ALIASES)) {
+  const tool = TOOLS.find((t) => t.id === id);
+  if (tool) TOOL_BY_ENGLISH_NAME.set(alias, tool);
+}
+
+export function translateMessage(message, { lang, dict, t }, depth = 0) {
+  if (!message || lang === 'en' || !dict || typeof message !== 'string') return message;
+  const msg = message.trim();
+  for (const entry of compile(dict)) {
+    if (entry.exact !== null) {
+      if (entry.exact === msg) return dict[entry.key];
+      continue;
+    }
+    const m = entry.re.exec(msg);
+    if (!m) continue;
+    const vars = {};
+    entry.names.forEach((name, i) => {
+      let v = m[i + 1];
+      if (name === 'tool') {
+        const tool = TOOL_BY_ENGLISH_NAME.get(v.toLowerCase());
+        if (tool) v = t(`tool.${tool.id}.name`);
+      } else if (name === 'detail' && depth < 2) {
+        v = translateMessage(v, { lang, dict, t }, depth + 1);
+      }
+      vars[name] = v;
+    });
+    return dict[entry.key].replace(/\{(\w+)\}/g, (s, k) => (vars[k] !== undefined ? vars[k] : s));
+  }
+  return message;
+}

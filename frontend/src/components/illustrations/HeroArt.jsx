@@ -4,10 +4,12 @@
  * Abstract shapes only – no fake file names, numbers or UI chrome.
  */
 import { Arrow, Marker, Sheet } from './primitives';
+import { useT } from '../../i18n';
 
 export default function HeroArt() {
+  const t = useT();
   return (
-    <svg className="hero-art tool-art" viewBox="0 0 480 380" role="img" aria-label="Documents of different formats being combined into one finished PDF" focusable="false">
+    <svg className="hero-art tool-art" viewBox="0 0 480 380" role="img" aria-label={t('home.heroArt')} focusable="false">
       <rect className="a-stage" x="20" y="20" width="440" height="340" rx="28" />
       <circle className="a-stage-dot" cx="400" cy="70" r="46" />
       <circle className="a-stage-dot" cx="70" cy="320" r="30" />

@@ -4,6 +4,7 @@ import { googleSignInEnabled, getFirebaseAuth } from '../../firebase';
 import { Alert, Spinner } from '../common/ui';
 import Icon from '../common/Icon';
 import PasswordField from './PasswordField';
+import { useI18n } from '../../i18n';
 
 async function readJson(response) {
   try {
@@ -14,6 +15,7 @@ async function readJson(response) {
 }
 
 const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVerification, notice }) => {
+  const { t, tm } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -38,7 +40,7 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
       }
       onLoginSuccess(data.user);
     } catch (err) {
-      setError(err.message === 'Failed to fetch' ? 'Unable to connect to the server.' : err.message);
+      setError(err.message === 'Failed to fetch' ? t('error.network') : tm(err.message));
     } finally {
       setLoading(false);
     }
@@ -62,7 +64,7 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
       }
       onLoginSuccess(data.user);
     } catch (err) {
-      setError(err.message || 'Google sign-in failed.');
+      setError(tm(err.message) || t('auth.googleFailed'));
     } finally {
       setLoading(false);
     }
@@ -70,8 +72,8 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
 
   return (
     <div className="auth-form">
-      <h1>Welcome back</h1>
-      <p className="auth-sub">Log in to process files and open your dashboard.</p>
+      <h1>{t('auth.login.title')}</h1>
+      <p className="auth-sub">{t('auth.login.sub')}</p>
 
       {notice && <Alert tone="info">{notice}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
@@ -80,33 +82,33 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
         <>
           <button type="button" className="btn btn-secondary btn-block btn-lg" onClick={handleGoogleSignIn} disabled={loading}>
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.7H9v3.3h4.8a4.1 4.1 0 01-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z" /><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 009 18z" /><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 010-3.4V5H.9a9 9 0 000 8z" /><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 00.9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z" /></svg>
-            Continue with Google
+            {t('auth.google')}
           </button>
-          <div className="auth-divider"><span>or</span></div>
+          <div className="auth-divider"><span>{t('upload.or')}</span></div>
         </>
       )}
 
-      <form onSubmit={handleSubmit} noValidate={false}>
+      <form onSubmit={handleSubmit}>
         <div className="field">
-          <label className="field-label" htmlFor="login-email">Email</label>
-          <input className="input" id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label className="field-label" htmlFor="login-email">{t('auth.email')}</label>
+          <input className="input" id="login-email" type="email" dir="ltr" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </div>
         <PasswordField
           id="login-password"
-          label="Password"
+          label={t('auth.password')}
           value={password}
           onChange={setPassword}
           autoComplete="current-password"
-          labelAction={<button type="button" className="text-button" onClick={onForgotPassword}>Forgot your password?</button>}
+          labelAction={<button type="button" className="text-button" onClick={onForgotPassword}>{t('auth.forgot')}</button>}
         />
         <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
-          {loading ? <><Spinner size={18} /> Logging in...</> : <>Log in <Icon name="arrow-right" size={18} /></>}
+          {loading ? <><Spinner size={18} /> {t('auth.login.loading')}</> : <>{t('auth.login.submit')} <Icon name="arrow-right" size={18} /></>}
         </button>
       </form>
 
       <p className="auth-switch">
-        Don&apos;t have an account?{' '}
-        <button type="button" className="text-button" onClick={onSwitchToRegister}>Sign up</button>
+        {t('auth.noAccount')}{' '}
+        <button type="button" className="text-button" onClick={onSwitchToRegister}>{t('nav.signup')}</button>
       </p>
     </div>
   );

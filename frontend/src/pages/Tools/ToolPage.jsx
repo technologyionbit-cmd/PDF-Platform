@@ -19,6 +19,8 @@ import ProcessingPanel from '../../components/processing/ProcessingPanel';
 import ResultPanel from '../../components/results/ResultPanel';
 import ErrorPanel from '../../components/results/ErrorPanel';
 import SearchResults from '../../components/results/SearchResults';
+import { useI18n } from '../../i18n';
+import { categoryText, toolText } from '../../i18n/tools';
 
 // Heavy editors (pdf.js, pdf-lib, fabric) load only on their own tool pages.
 const PdfEditor = lazy(() => import('../../components/editors/PdfEditor'));
@@ -26,13 +28,19 @@ const EditPdfText = lazy(() => import('../../components/editors/EditPdfText'));
 
 const emptyFiles = (tool) => Object.fromEntries(tool.inputs.map((s) => [s.id, []]));
 
-function inputSummary(tool) {
-  return tool.inputs.map((s) => `${s.multiple ? `${s.min > 1 ? `${s.min}+` : 'One or more'} ` : '1 '}${fileKind(s.kind).label}`).join(' + ');
+function inputSummary(t, tool) {
+  return tool.inputs.map((s) => {
+    const kind = t(`kind.${s.kind}`);
+    if (!s.multiple) return t('tool.facts.one', { kind });
+    return s.min > 1 ? t('tool.facts.atLeast', { n: s.min, kind }) : t('tool.facts.oneOrMore', { kind });
+  }).join(' + ');
 }
 
 export default function ToolPage({ toolId }) {
   const tool = getTool(toolId);
-  useDocumentTitle(tool.name);
+  const { t, tm } = useI18n();
+  const toolName = toolText(t, tool, 'name');
+  useDocumentTitle(toolName);
   const { user, status: authStatus } = useAuth();
   const navigate = useNavigate();
 
@@ -149,18 +157,18 @@ export default function ToolPage({ toolId }) {
         setPhase('done');
         clearPending(tool.id);
       } else {
-        setError({ message: data.message || `${tool.name} failed.`, status });
+        setError({ message: data.message || t('error.toolFailed', { tool: toolName }), status });
         setPhase('error');
       }
     } catch (err) {
       if (err.name === 'AbortError') return;
-      setError({ message: err.message || 'Unable to connect to the server.', status: 0 });
+      setError({ message: err.message || t('error.network'), status: 0 });
       setPhase('error');
     }
   };
 
   const ready = !validate();
-  const related = toolsInCategory(tool.category).filter((t) => t.id !== tool.id).slice(0, 4);
+  const related = toolsInCategory(tool.category).filter((other) => other.id !== tool.id).slice(0, 4);
   const category = CATEGORIES.find((c) => c.id === tool.category);
   const wide = WIDE_PANELS.has(tool.options);
   const hasAnyFile = fileCount > 0;
@@ -173,10 +181,10 @@ export default function ToolPage({ toolId }) {
       <div key={slot.id} className="slot">
         {(multiSlot || list.length > 0) && (
           <div className="slot-head">
-            <h3 className="slot-title">{multiSlot && <span className="slot-step">{tool.inputs.indexOf(slot) + 1}</span>}{slot.label}</h3>
-            {list.length > 1 && <span className="slot-count">{list.length} files</span>}
+            <h3 className="slot-title">{multiSlot && <span className="slot-step">{tool.inputs.indexOf(slot) + 1}</span>}{t(`slot.${slot.label}`)}</h3>
+            {list.length > 1 && <span className="slot-count">{t('count.files', { count: list.length })}</span>}
             {slot.multiple && list.length > 0 && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFiles((p) => ({ ...p, [slot.id]: [] }))}>Clear all</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFiles((p) => ({ ...p, [slot.id]: [] }))}>{t('tool.clearAll')}</button>
             )}
           </div>
         )}
@@ -186,7 +194,7 @@ export default function ToolPage({ toolId }) {
             files={list}
             onRemove={(i) => removeFile(slot, i)}
             onMove={(a, b) => moveFile(slot, a, b)}
-            onReplace={(fl) => { const f = Array.from(fl).filter(fileKind(slot.kind).test); if (f.length) addFiles(slot, f); else setRejected(`Please choose a ${fileKind(slot.kind).noun}.`); }}
+            onReplace={(fl) => { const f = Array.from(fl).filter(fileKind(slot.kind).test); if (f.length) addFiles(slot, f); else setRejected(t(`upload.${slot.kind}.reject`, { count: fl.length, names: Array.from(fl).map((x) => `“${x.name}”`).join(', ') })); }}
           />
         )}
         {(list.length === 0 || slot.multiple) && (
@@ -195,7 +203,7 @@ export default function ToolPage({ toolId }) {
             compact={list.length > 0 || (!big && multiSlot)}
             onFiles={(f) => addFiles(slot, f)}
             onReject={setRejected}
-            title={list.length === 0 && multiSlot && !big ? `Choose ${fileKind(slot.kind).noun}` : undefined}
+            title={list.length === 0 && multiSlot && !big ? t(`upload.${slot.kind}.chooseOne`) : undefined}
           />
         )}
       </div>
@@ -205,14 +213,14 @@ export default function ToolPage({ toolId }) {
   const loginGate = needsLogin && authStatus === 'ready' && (
     <div className="login-gate">
       <Icon name="user" size={18} />
-      <p><strong>Log in to process files.</strong> Your selected files stay on this page while you sign in.</p>
+      <p><strong>{t('tool.loginGateTitle')}</strong> {t('tool.loginGateText')}</p>
     </div>
   );
 
   const actionButton = (
     <button type="button" className="btn btn-primary btn-lg btn-block tool-action" onClick={run} disabled={authStatus === 'loading'} aria-describedby={notice ? 'tool-notice' : undefined}>
       {authStatus === 'loading' ? <Spinner size={18} /> : needsLogin ? <Icon name="log-in" size={20} /> : <Icon name="arrow-right" size={20} />}
-      {needsLogin ? 'Log in to continue' : tool.action}
+      {needsLogin ? t('tool.loginToContinue') : toolText(t, tool, 'action')}
     </button>
   );
 
@@ -227,13 +235,13 @@ export default function ToolPage({ toolId }) {
     body = <ErrorPanel tool={tool} error={error} onRetry={run} onBack={backToEdit} />;
   } else if (phase === 'editing' && tool.mode === 'editor') {
     body = (
-      <Suspense fallback={<PageLoader label="Loading the editor…" />}>
+      <Suspense fallback={<PageLoader label={t('tool.loadingEditor')} />}>
         <div className="editor-shell"><PdfEditor file={primaryFile} onCancel={resetAll} /></div>
       </Suspense>
     );
   } else if (phase === 'editing' && tool.mode === 'text-editor') {
     body = (
-      <Suspense fallback={<PageLoader label="Loading the text editor…" />}>
+      <Suspense fallback={<PageLoader label={t('tool.loadingTextEditor')} />}>
         <div className="editor-shell">
           <EditPdfText
             file={primaryFile}
@@ -259,28 +267,28 @@ export default function ToolPage({ toolId }) {
     body = (
       <div className={`workspace ${wide ? 'is-wide' : ''}`}>
         <section className="workspace-files card" aria-labelledby="files-heading">
-          <h2 id="files-heading" className="card-title"><Icon name="files" size={18} /> Your files</h2>
+          <h2 id="files-heading" className="card-title"><Icon name="files" size={18} /> {t('tool.yourFiles')}</h2>
           {tool.inputs.map((s) => renderSlot(s, false))}
           {rejected && <Alert tone="error" onClose={() => setRejected('')}>{rejected}</Alert>}
         </section>
         <section className="workspace-settings card" aria-labelledby="settings-heading">
-          <h2 id="settings-heading" className="card-title"><Icon name="settings" size={18} /> {tool.options ? 'Settings' : 'Ready to go'}</h2>
+          <h2 id="settings-heading" className="card-title"><Icon name="settings" size={18} /> {tool.options ? t('tool.settings') : t('tool.readyToGo')}</h2>
           {tool.options ? (
             <div className="options">
               <ToolOptions tool={tool} options={options} set={setOption} info={info} files={files} primaryFile={primaryFile} />
             </div>
           ) : (
-            <p className="option-note"><Icon name="info" size={16} /> No settings needed. Output: <strong>{tool.output}</strong>.</p>
+            <p className="option-note"><Icon name="info" size={16} /> {t('tool.noSettings')} <strong>{toolText(t, tool, 'output')}</strong></p>
           )}
           <div className="workspace-action">
             {notice && (
               <div id="tool-notice" ref={noticeRef} tabIndex={-1} className="alert alert-error alert-compact" role="alert">
-                <Icon name="alert-circle" size={18} /> <span>{notice}</span>
+                <Icon name="alert-circle" size={18} /> <span>{tm(notice)}</span>
               </div>
             )}
             {loginGate}
             {actionButton}
-            {!ready && !notice && <p className="option-hint center">Complete the steps above to continue.</p>}
+            {!ready && !notice && <p className="option-hint center">{t('tool.completeSteps')}</p>}
           </div>
         </section>
       </div>
@@ -292,13 +300,13 @@ export default function ToolPage({ toolId }) {
       <section className="tool-hero">
         <div className="container tool-hero-inner">
           <div className="tool-hero-text">
-            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Tools', to: '/tools' }, { label: category.name, to: `/tools?category=${category.id}` }, { label: tool.name }]} />
-            <h1 ref={headingRef} tabIndex={-1}>{tool.name}</h1>
-            <p className="tool-hero-lead">{tool.description}</p>
-            <ul className="tool-facts" aria-label="Tool details">
-              <li><Icon name="upload" size={15} /> {inputSummary(tool)}</li>
-              <li><Icon name="download" size={15} /> {tool.output}</li>
-              {tool.engine === 'browser' && <li><Icon name="devices" size={15} /> Edits in your browser</li>}
+            <Breadcrumbs items={[{ label: t('nav.home'), to: '/' }, { label: t('nav.tools'), to: '/tools' }, { label: categoryText(t, category.id), to: `/tools?category=${category.id}` }, { label: toolName }]} />
+            <h1 ref={headingRef} tabIndex={-1}>{toolName}</h1>
+            <p className="tool-hero-lead">{toolText(t, tool, 'description')}</p>
+            <ul className="tool-facts" aria-label={t('tool.facts.label')}>
+              <li><Icon name="upload" size={15} /> {inputSummary(t, tool)}</li>
+              <li><Icon name="download" size={15} /> {toolText(t, tool, 'output')}</li>
+              {tool.engine === 'browser' && <li><Icon name="devices" size={15} /> {t('tool.facts.browser')}</li>}
             </ul>
           </div>
           <div className="tool-hero-art" aria-hidden="true"><ToolArt toolId={tool.id} size={220} /></div>
@@ -309,11 +317,11 @@ export default function ToolPage({ toolId }) {
 
       {related.length > 0 && (phase === 'edit' || phase === 'done') && (
         <section className="container related" aria-labelledby="related-title">
-          <h2 id="related-title">More {category.name.replace(/ PDF$/, '').toLowerCase()} tools</h2>
+          <h2 id="related-title">{t('tool.related', { category: categoryText(t, category.id) })}</h2>
           <div className="tool-grid tool-grid-compact">
-            {related.map((t) => <ToolCard key={t.id} tool={t} headingLevel={3} />)}
+            {related.map((other) => <ToolCard key={other.id} tool={other} headingLevel={3} />)}
           </div>
-          <p><Link to="/tools" className="link-arrow">See all tools <Icon name="arrow-right" size={16} /></Link></p>
+          <p><Link to="/tools" className="link-arrow">{t('tool.seeAll')} <Icon name="arrow-right" size={16} /></Link></p>
         </section>
       )}
     </div>

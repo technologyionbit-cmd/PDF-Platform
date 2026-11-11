@@ -3,7 +3,9 @@ import Icon from '../common/Icon';
 import { Alert, Spinner } from '../common/ui';
 import { Link } from '../../lib/router';
 import { fetchDownload, saveBlob, secureDownload } from '../../services/download';
-import { fileTypeLabel, formatFileSize } from '../../utils/format';
+import { fileTypeLabel, formatFileSize, formatNumber } from '../../utils/format';
+import { useI18n } from '../../i18n';
+import { toolText } from '../../i18n/tools';
 
 /**
  * Result screen. The output is fetched once through the authenticated
@@ -12,6 +14,7 @@ import { fileTypeLabel, formatFileSize } from '../../utils/format';
  * fetched, Download falls back to a direct authenticated download.
  */
 export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSettings }) {
+  const { t, tm, lang } = useI18n();
   const [file, setFile] = useState(null); // { blob, filename, type, size }
   const [state, setState] = useState('loading'); // loading | ready | fallback
   const [downloadError, setDownloadError] = useState('');
@@ -39,45 +42,54 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
       await secureDownload(result.downloadUrl, 'download');
       setSaved(true);
     } catch (err) {
-      setDownloadError(err.message || 'Download failed.');
+      setDownloadError(tm(err.message) || t('result.downloadFailed'));
     } finally {
       setBusy(false);
     }
   };
 
+  // Server text is English: keep it in English, translate known messages, else use our own wording.
+  const localise = (text, fallback) => {
+    if (!text) return fallback;
+    if (lang === 'en') return text;
+    const translated = tm(text);
+    return translated === text ? fallback : translated;
+  };
+  const title = localise(result.message, t('result.ready'));
+  const downloadLabel = localise(result.downloadText, t('result.download'));
   const delta = tool.showSizeChange && file && inputSize ? Math.round((1 - file.size / inputSize) * 100) : null;
 
   return (
     <div className="result-panel" aria-live="polite">
       <div className="result-check" aria-hidden="true"><Icon name="check" size={34} strokeWidth={2.4} /></div>
-      <h2 className="result-title" tabIndex={-1} id="result-title">{result.message || 'Your file is ready'}</h2>
+      <h2 className="result-title" tabIndex={-1} id="result-title">{title}</h2>
 
       <div className="result-file">
         <span className="result-file-type">{file ? fileTypeLabel(file.type, file.filename) : state === 'loading' ? <Spinner size={18} /> : <Icon name="file" size={22} />}</span>
         <span className="result-file-text">
-          <span className="result-file-name">{file ? file.filename : state === 'loading' ? 'Preparing your file…' : tool.output}</span>
+          <span className="result-file-name" dir="auto">{file ? file.filename : state === 'loading' ? t('result.preparing') : toolText(t, tool, 'output')}</span>
           <span className="result-file-meta">
-            {file ? `${fileTypeLabel(file.type, file.filename)} · ${formatFileSize(file.size)}` : state === 'loading' ? 'Checking file details' : 'File details are not available'}
+            {file ? `${fileTypeLabel(file.type, file.filename)} · ${formatFileSize(file.size)}` : state === 'loading' ? t('result.checking') : t('result.noDetails')}
           </span>
         </span>
         <button type="button" className="btn btn-primary btn-lg result-download" onClick={download} disabled={busy || state === 'loading'}>
-          {busy ? <Spinner size={18} /> : <Icon name="download" size={20} />} {result.downloadText || 'Download'}
+          {busy ? <Spinner size={18} /> : <Icon name="download" size={20} />} {downloadLabel}
         </button>
       </div>
 
       {delta !== null && (
         <p className={`result-delta ${delta > 0 ? 'is-good' : ''}`}>
-          {formatFileSize(inputSize)} → {formatFileSize(file.size)}
-          {' '}({delta > 0 ? `${delta}% smaller` : delta < 0 ? `${Math.abs(delta)}% larger` : 'same size'})
+          <bdi>{formatFileSize(inputSize)}</bdi> <span className="arrow-flow" aria-hidden="true">→</span> <bdi>{formatFileSize(file.size)}</bdi>
+          {' '}({delta > 0 ? t('result.smaller', { pct: formatNumber(delta) }) : delta < 0 ? t('result.larger', { pct: formatNumber(Math.abs(delta)) }) : t('result.same')})
         </p>
       )}
-      {saved && <p className="result-saved"><Icon name="check-circle" size={16} /> Download started. A copy is also saved in <Link to="/dashboard/files">My Files</Link>.</p>}
+      {saved && <p className="result-saved"><Icon name="check-circle" size={16} /> {t('result.saved')} <Link to="/dashboard/files">{t('nav.myFiles')}</Link>.</p>}
       {downloadError && <Alert tone="error">{downloadError}</Alert>}
 
       <div className="result-actions">
-        <button type="button" className="btn btn-secondary" onClick={onAgain}><Icon name="refresh" size={18} /> Process another file</button>
-        {onEditSettings && <button type="button" className="btn btn-ghost" onClick={onEditSettings}><Icon name="settings" size={18} /> Change settings</button>}
-        <Link to="/tools" className="btn btn-ghost"><Icon name="grid" size={18} /> All tools</Link>
+        <button type="button" className="btn btn-secondary" onClick={onAgain}><Icon name="refresh" size={18} /> {t('result.again')}</button>
+        {onEditSettings && <button type="button" className="btn btn-ghost" onClick={onEditSettings}><Icon name="settings" size={18} /> {t('result.changeSettings')}</button>}
+        <Link to="/tools" className="btn btn-ghost"><Icon name="grid" size={18} /> {t('result.allTools')}</Link>
       </div>
     </div>
   );

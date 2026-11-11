@@ -2,12 +2,14 @@ import AuthShell from './AuthShell';
 import Register from '../../components/auth/Register';
 import { safeNextPath, useNavigate, useSearchParams } from '../../lib/router';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import { useT } from '../../i18n';
 
 /** /register (sign-up then verification) and /verify-email?email=… (verification only). */
 export default function RegisterPage({ verify = false }) {
+  const t = useT();
   const params = useSearchParams();
   const email = verify ? params.get('email') || '' : '';
-  useDocumentTitle(email ? 'Verify your email' : 'Sign up');
+  useDocumentTitle(email ? t('auth.verify.title') : t('nav.signup'));
   const navigate = useNavigate();
   const nextParam = params.get('next');
   const keep = nextParam ? `?next=${encodeURIComponent(safeNextPath(nextParam))}` : '';

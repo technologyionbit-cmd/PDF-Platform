@@ -2,6 +2,9 @@
 /*
  * Tool-specific settings panels. Every control maps to a field the backend
  * actually accepts (see config/tools.js); nothing here is decorative.
+ *
+ * RTL note: signature and page-number positions describe physical places on the
+ * PDF page, so those pickers are pinned to dir="ltr" (left stays left in Arabic).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from '../common/Icon';
@@ -9,7 +12,8 @@ import { Field, Segmented } from '../common/ui';
 import PageThumb from './PageThumb';
 import useObjectUrl from '../../hooks/useObjectUrl';
 import { formatPageList, parsePageList, parsePageOrder } from '../../utils/pages';
-import { pluralise } from '../../utils/format';
+import { formatNumber } from '../../utils/format';
+import { useI18n, useT } from '../../i18n';
 
 function NumberInput({ id, value, onChange, min = 1, max, disabled, describedBy }) {
   return (
@@ -29,25 +33,26 @@ function NumberInput({ id, value, onChange, min = 1, max, disabled, describedBy 
 }
 
 function PageCountNote({ info }) {
-  if (!info) return <p className="option-note"><Icon name="file-text" size={16} /> Reading your PDF…</p>;
-  if (info.encrypted) return <p className="option-note is-warn"><Icon name="lock" size={16} /> This PDF is password-protected. Unlock it first, then come back.</p>;
-  if (!info.pageCount) return <p className="option-note is-warn"><Icon name="alert-triangle" size={16} /> {info.error || 'The page count could not be read in the browser.'} The server will still check the file.</p>;
-  return <p className="option-note"><Icon name="file-text" size={16} /> This PDF has <strong>{pluralise(info.pageCount, 'page')}</strong>.</p>;
+  const t = useT();
+  if (!info) return <p className="option-note"><Icon name="file-text" size={16} /> {t('opt.reading')}</p>;
+  if (info.encrypted) return <p className="option-note is-warn"><Icon name="lock" size={16} /> {t('opt.encrypted')}</p>;
+  if (!info.pageCount) return <p className="option-note is-warn"><Icon name="alert-triangle" size={16} /> {t('opt.unreadable')}</p>;
+  return <p className="option-note"><Icon name="file-text" size={16} /> {t('opt.hasPages')} <strong>{t('count.pages', { count: info.pageCount })}</strong></p>;
 }
 
 // ------------------------------------------------------------------ Merge
 function MergeOptions({ files }) {
+  const t = useT();
   return (
     <p className="option-note">
-      <Icon name="layers" size={16} /> {files.files?.length >= 2
-        ? `${files.files.length} files will be merged from top to bottom. Drag them or use the arrows to change the order.`
-        : 'Add at least two PDF files. They are merged in the order shown.'}
+      <Icon name="layers" size={16} /> {files.files?.length >= 2 ? t('opt.merge.order', { count: files.files.length }) : t('opt.merge.addTwo')}
     </p>
   );
 }
 
 // ------------------------------------------------------------------ Split
 function SplitOptions({ options, set, info, disabled }) {
+  const t = useT();
   const id = useId();
   const total = info?.pageCount || 0;
   const s = Number(options.startPage) || 0; const e = Number(options.endPage) || 0;
@@ -58,10 +63,10 @@ function SplitOptions({ options, set, info, disabled }) {
     <>
       <PageCountNote info={info} />
       <div className="field-row">
-        <Field label="From page" htmlFor={`${id}-s`}>
+        <Field label={t('opt.split.from')} htmlFor={`${id}-s`}>
           <NumberInput id={`${id}-s`} value={options.startPage} max={total} onChange={(v) => set('startPage', v)} disabled={disabled} />
         </Field>
-        <Field label="To page" htmlFor={`${id}-e`}>
+        <Field label={t('opt.split.to')} htmlFor={`${id}-e`}>
           <NumberInput id={`${id}-e`} value={options.endPage} max={total} onChange={(v) => set('endPage', v)} disabled={disabled} />
         </Field>
       </div>
@@ -73,7 +78,7 @@ function SplitOptions({ options, set, info, disabled }) {
         </div>
       )}
       {total > 0 && s >= 1 && e >= s && e <= total && (
-        <p className="option-summary">The new PDF will contain pages {s}–{e} ({pluralise(e - s + 1, 'page')}).</p>
+        <p className="option-summary">{t('opt.split.summary', { from: formatNumber(s), to: formatNumber(e), pages: t('count.pages', { count: e - s + 1 }) })}</p>
       )}
     </>
   );
@@ -81,6 +86,7 @@ function SplitOptions({ options, set, info, disabled }) {
 
 // ------------------------------------------------------------------ Organize
 function OrganizeOptions({ options, set, info, primaryFile, disabled }) {
+  const t = useT();
   const total = info?.pageCount || 0;
   const parsed = parsePageOrder(options.pageOrder);
   const valid = total > 0 && parsed.order && parsed.order.length === total && new Set(parsed.order).size === total && parsed.order.every((p) => p >= 1 && p <= total);
@@ -101,7 +107,7 @@ function OrganizeOptions({ options, set, info, primaryFile, disabled }) {
     const [p] = next.splice(from, 1);
     next.splice(to, 0, p);
     commit(next);
-    setAnnounce(`Page ${p} moved to position ${to + 1}.`);
+    setAnnounce(t('opt.organize.moved', { page: p, pos: to + 1 }));
   };
 
   if (!info) return <PageCountNote info={info} />;
@@ -109,8 +115,8 @@ function OrganizeOptions({ options, set, info, primaryFile, disabled }) {
     return (
       <>
         <PageCountNote info={info} />
-        <Field label="New page order" htmlFor={textId} hint="Every page exactly once, separated by commas – e.g. 3,1,2.">
-          <input id={textId} className="input" value={options.pageOrder} onChange={(e) => set('pageOrder', e.target.value)} disabled={disabled} />
+        <Field label={t('opt.organize.orderLabel')} htmlFor={textId} hint={t('opt.organize.orderHint')}>
+          <input id={textId} className="input" dir="ltr" value={options.pageOrder} onChange={(e) => set('pageOrder', e.target.value)} disabled={disabled} />
         </Field>
       </>
     );
@@ -122,15 +128,15 @@ function OrganizeOptions({ options, set, info, primaryFile, disabled }) {
         <PageCountNote info={info} />
         <div className="option-head-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => commit([...order].reverse())} disabled={disabled}>
-            <Icon name="refresh" size={15} /> Reverse
+            <Icon name="refresh" size={15} /> {t('opt.organize.reverse')}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => commit(Array.from({ length: total }, (_, i) => i + 1))} disabled={disabled || !changed}>
-            Reset
+            {t('opt.organize.reset')}
           </button>
         </div>
       </div>
-      <p className="option-hint">Drag pages into place, or use the arrow buttons.</p>
-      <ol className="page-grid is-sortable" aria-label="Page order">
+      <p className="option-hint">{t('opt.organize.hint')}</p>
+      <ol className="page-grid is-sortable" aria-label={t('opt.organize.gridLabel')}>
         {order.map((p, i) => (
           <li
             key={p}
@@ -142,16 +148,16 @@ function OrganizeOptions({ options, set, info, primaryFile, disabled }) {
             onDragEnd={() => { setDrag(null); setOver(null); }}
           >
             <PageThumb file={primaryFile} page={p} width={100} />
-            <span className="page-tile-label">Page {p}</span>
-            <span className="page-tile-pos" aria-hidden="true">{i + 1}</span>
+            <span className="page-tile-label">{t('common.pageN', { n: p })}</span>
+            <span className="page-tile-pos" aria-hidden="true">{formatNumber(i + 1)}</span>
             <span className="page-tile-actions">
-              <button type="button" className="icon-btn icon-btn-xs" onClick={() => move(i, i - 1)} disabled={disabled || i === 0} aria-label={`Move page ${p} earlier`}><Icon name="chevron-left" size={14} /></button>
-              <button type="button" className="icon-btn icon-btn-xs" onClick={() => move(i, i + 1)} disabled={disabled || i === order.length - 1} aria-label={`Move page ${p} later`}><Icon name="chevron-right" size={14} /></button>
+              <button type="button" className="icon-btn icon-btn-xs" onClick={() => move(i, i - 1)} disabled={disabled || i === 0} aria-label={t('opt.organize.earlier', { page: p })}><Icon name="chevron-left" size={14} /></button>
+              <button type="button" className="icon-btn icon-btn-xs" onClick={() => move(i, i + 1)} disabled={disabled || i === order.length - 1} aria-label={t('opt.organize.later', { page: p })}><Icon name="chevron-right" size={14} /></button>
             </span>
           </li>
         ))}
       </ol>
-      <p className="option-summary">New order: <span className="mono">{order.join(', ')}</span></p>
+      <p className="option-summary">{t('opt.organize.newOrder')} <span className="mono" dir="ltr">{order.join(', ')}</span></p>
       <p className="visually-hidden" aria-live="polite">{announce}</p>
     </>
   );
@@ -159,24 +165,27 @@ function OrganizeOptions({ options, set, info, primaryFile, disabled }) {
 
 // ------------------------------------------------------------------ Rotate
 function RotateOptions({ options, set, disabled }) {
+  const t = useT();
   return (
     <fieldset className="choice-cards" disabled={disabled}>
-      <legend className="field-label">Rotate every page clockwise by</legend>
+      <legend className="field-label">{t('opt.rotate.legend')}</legend>
       <div className="choice-grid choice-grid-3">
         {[90, 180, 270].map((deg) => (
           <label key={deg} className={`choice-card ${Number(options.rotation) === deg ? 'is-selected' : ''}`}>
             <input type="radio" name="rotation" value={deg} checked={Number(options.rotation) === deg} onChange={() => set('rotation', deg)} />
             <span className="mini-page" style={{ transform: `rotate(${deg}deg)` }} aria-hidden="true"><span /><span /><span /></span>
-            <span className="choice-card-title">{deg}°</span>
+            <span className="choice-card-title">{formatNumber(deg)}°</span>
           </label>
         ))}
       </div>
+      <p className="option-hint">{t('opt.rotate.hint')}</p>
     </fieldset>
   );
 }
 
 // ------------------------------------------------------------------ Delete pages
 function DeletePagesOptions({ options, set, info, primaryFile, disabled }) {
+  const { t, tm } = useI18n();
   const id = useId();
   const total = info?.pageCount || 0;
   const parsed = useMemo(() => parsePageList(options.pages, total), [options.pages, total]);
@@ -189,48 +198,55 @@ function DeletePagesOptions({ options, set, info, primaryFile, disabled }) {
   return (
     <>
       <PageCountNote info={info} />
-      <Field label="Pages to delete" htmlFor={id} hint={total ? 'Click pages below or type numbers and ranges, e.g. 2, 4-6.' : 'Numbers and ranges, e.g. 2, 4-6.'} error={options.pages && parsed.error ? parsed.error : ''}>
-        <input id={id} className="input" value={options.pages} placeholder="e.g. 2, 4-6" onChange={(e) => set('pages', e.target.value)} disabled={disabled} />
+      <Field label={t('opt.delete.label')} htmlFor={id} hint={total ? t('opt.delete.hintGrid') : t('opt.delete.hint')} error={options.pages && parsed.error ? tm(parsed.error) : ''}>
+        <input id={id} className="input" dir="ltr" value={options.pages} placeholder={t('opt.delete.placeholder')} onChange={(e) => set('pages', e.target.value)} disabled={disabled} />
       </Field>
       {total > 0 && (
-        <ol className="page-grid" aria-label="Pages – select to delete">
+        <ol className="page-grid" aria-label={t('opt.delete.gridLabel')}>
           {Array.from({ length: total }, (_, i) => i + 1).map((p) => (
             <li key={p}>
               <button type="button" className={`page-tile is-toggle ${selected.has(p) ? 'is-marked' : ''}`} aria-pressed={selected.has(p)} onClick={() => toggle(p)} disabled={disabled}>
                 <PageThumb file={primaryFile} page={p} width={100} />
-                <span className="page-tile-label">Page {p}</span>
+                <span className="page-tile-label">{t('common.pageN', { n: p })}</span>
                 {selected.has(p) && <span className="page-tile-mark" aria-hidden="true"><Icon name="trash" size={16} /></span>}
               </button>
             </li>
           ))}
         </ol>
       )}
-      {parsed.pages && <p className="option-summary">{pluralise(parsed.pages.length, 'page')} will be removed{total ? `, ${pluralise(total - parsed.pages.length, 'page')} kept` : ''}.</p>}
+      {parsed.pages && (
+        <p className="option-summary">
+          {total
+            ? t('opt.delete.summaryKept', { removed: t('count.pages', { count: parsed.pages.length }), kept: t('count.pages', { count: Math.max(0, total - parsed.pages.length) }) })
+            : t('opt.delete.summary', { removed: t('count.pages', { count: parsed.pages.length }) })}
+        </p>
+      )}
     </>
   );
 }
 
 // ------------------------------------------------------------------ Add blank pages
 function AddBlankOptions({ options, set, info, disabled }) {
+  const t = useT();
   const id = useId();
   return (
     <>
       <PageCountNote info={info} />
       <Segmented
         name="placement"
-        label="Where"
+        label={t('opt.blank.where')}
         value={options.placement}
         onChange={(v) => set('placement', v)}
         disabled={disabled}
-        options={[{ value: 'before', label: 'Before a page' }, { value: 'after', label: 'After a page' }, { value: 'end', label: 'At the end' }]}
+        options={[{ value: 'before', label: t('opt.blank.before') }, { value: 'after', label: t('opt.blank.after') }, { value: 'end', label: t('opt.blank.end') }]}
       />
       <div className="field-row">
         {options.placement !== 'end' && (
-          <Field label="Page number" htmlFor={`${id}-p`}>
+          <Field label={t('opt.blank.page')} htmlFor={`${id}-p`}>
             <NumberInput id={`${id}-p`} value={options.position} max={info?.pageCount} onChange={(v) => set('position', v)} disabled={disabled} />
           </Field>
         )}
-        <Field label="Blank pages to add" htmlFor={`${id}-c`} hint="1 to 50">
+        <Field label={t('opt.blank.count')} htmlFor={`${id}-c`} hint={t('opt.range', { min: 1, max: 50 })}>
           <NumberInput id={`${id}-c`} value={options.count} max={50} onChange={(v) => set('count', v)} disabled={disabled} />
         </Field>
       </div>
@@ -240,23 +256,24 @@ function AddBlankOptions({ options, set, info, disabled }) {
 
 // ------------------------------------------------------------------ Compress / Resize
 function CompressOptions() {
+  const t = useT();
   return (
     <p className="option-note">
-      <Icon name="zap" size={16} /> Uses a balanced, screen-quality profile: images are downsampled and text stays sharp.
-      You’ll see the size before and after when it’s done.
+      <Icon name="zap" size={16} /> {t('opt.compress.note')}
     </p>
   );
 }
 
 function ResizeOptions({ options, set, disabled }) {
+  const t = useT();
   const modes = [
-    { value: 'a4', title: 'A4', text: '210 × 297 mm', shape: 'a4' },
-    { value: 'letter', title: 'Letter', text: '8.5 × 11 in', shape: 'letter' },
-    { value: 'original', title: 'Original', text: 'Keep each page’s size', shape: 'orig' },
+    { value: 'a4', title: 'A4', text: t('opt.resize.a4'), shape: 'a4' },
+    { value: 'letter', title: t('opt.resize.letter'), text: t('opt.resize.letterSize'), shape: 'letter' },
+    { value: 'original', title: t('opt.resize.original'), text: t('opt.resize.originalText'), shape: 'orig' },
   ];
   return (
     <fieldset className="choice-cards" disabled={disabled}>
-      <legend className="field-label">Page size</legend>
+      <legend className="field-label">{t('opt.resize.legend')}</legend>
       <div className="choice-grid choice-grid-3">
         {modes.map((m) => (
           <label key={m.value} className={`choice-card ${options.resizeMode === m.value ? 'is-selected' : ''}`}>
@@ -267,23 +284,24 @@ function ResizeOptions({ options, set, disabled }) {
           </label>
         ))}
       </div>
-      <p className="option-hint">Portrait and landscape pages keep their orientation.</p>
+      <p className="option-hint">{t('opt.resize.hint')}</p>
     </fieldset>
   );
 }
 
 // ------------------------------------------------------------------ Watermark
 function WatermarkOptions({ options, set, disabled }) {
+  const t = useT();
   const id = useId();
   const len = [...String(options.text || '')].length;
   return (
     <>
-      <Field label="Watermark text" htmlFor={id} hint={`${len}/200 characters · placed in the centre of every page`} error={len > 200 ? 'Watermark text must be 200 characters or fewer.' : ''}>
-        <input id={id} className="input" value={options.text} placeholder="e.g. CONFIDENTIAL" onChange={(e) => set('text', e.target.value)} disabled={disabled} maxLength={400} />
+      <Field label={t('opt.watermark.label')} htmlFor={id} hint={t('opt.watermark.hint', { len: formatNumber(len), max: formatNumber(200) })} error={len > 200 ? t('opt.watermark.tooLong') : ''}>
+        <input id={id} className="input" dir="auto" value={options.text} placeholder={t('opt.watermark.placeholder')} onChange={(e) => set('text', e.target.value)} disabled={disabled} maxLength={400} />
       </Field>
       <div className="preview-sheet" aria-hidden="true">
         <span className="preview-lines"><span /><span /><span /><span /><span /><span /></span>
-        <span className="preview-watermark" dir="auto">{options.text?.trim() || 'Your text'}</span>
+        <span className="preview-watermark" dir="auto">{options.text?.trim() || t('opt.watermark.preview')}</span>
       </div>
     </>
   );
@@ -291,22 +309,23 @@ function WatermarkOptions({ options, set, disabled }) {
 
 // ------------------------------------------------------------------ Page numbers
 function PageNumberOptions({ options, set, disabled }) {
+  const t = useT();
   const id = useId();
   return (
     <>
       <fieldset className="choice-cards" disabled={disabled}>
-        <legend className="field-label">Position</legend>
-        <div className="choice-grid choice-grid-3">
-          {[['left', 'Bottom left'], ['center', 'Bottom centre'], ['right', 'Bottom right']].map(([v, label]) => (
+        <legend className="field-label">{t('opt.position')}</legend>
+        <div className="choice-grid choice-grid-3" dir="ltr">
+          {['left', 'center', 'right'].map((v) => (
             <label key={v} className={`choice-card ${options.position === v ? 'is-selected' : ''}`}>
               <input type="radio" name="pn-position" value={v} checked={options.position === v} onChange={() => set('position', v)} />
               <span className={`mini-page has-number num-${v}`} aria-hidden="true"><span /><span /><span /><b>{options.start || 1}</b></span>
-              <span className="choice-card-title">{label}</span>
+              <span className="choice-card-title" dir="auto">{t(`opt.pos.bottom_${v}`)}</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <Field label="Start numbering at" htmlFor={id}>
+      <Field label={t('opt.pageNumbers.start')} htmlFor={id}>
         <NumberInput id={id} value={options.start} onChange={(v) => set('start', v)} disabled={disabled} />
       </Field>
     </>
@@ -315,6 +334,7 @@ function PageNumberOptions({ options, set, disabled }) {
 
 // ------------------------------------------------------------------ Metadata
 function MetadataOptions({ options, set, info, disabled }) {
+  const t = useT();
   const id = useId();
   const filled = useRef(false);
   useEffect(() => {
@@ -324,14 +344,13 @@ function MetadataOptions({ options, set, info, disabled }) {
       if (!options[k] && info.metadata[k]) set(k, info.metadata[k]);
     });
   }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fields = [['title', 'Title'], ['author', 'Author'], ['subject', 'Subject'], ['keywords', 'Keywords']];
   return (
     <>
       {info?.metadata && Object.values(info.metadata).some(Boolean) && (
-        <p className="option-note"><Icon name="info" size={16} /> Current values from the PDF are filled in. Edit any of them.</p>
+        <p className="option-note"><Icon name="info" size={16} /> {t('opt.meta.prefilled')}</p>
       )}
-      {fields.map(([k, label]) => (
-        <Field key={k} label={label} htmlFor={`${id}-${k}`} hint={k === 'keywords' ? 'Separate keywords with commas.' : undefined}>
+      {['title', 'author', 'subject', 'keywords'].map((k) => (
+        <Field key={k} label={t(`opt.meta.${k}`)} htmlFor={`${id}-${k}`} hint={k === 'keywords' ? t('opt.meta.keywordsHint') : undefined}>
           <input id={`${id}-${k}`} name={k} className="input" dir="auto" value={options[k]} onChange={(e) => set(k, e.target.value)} disabled={disabled} />
         </Field>
       ))}
@@ -341,10 +360,11 @@ function MetadataOptions({ options, set, info, disabled }) {
 
 // ------------------------------------------------------------------ Search
 function SearchOptions({ options, set, disabled }) {
+  const t = useT();
   const id = useId();
   return (
-    <Field label="Word or phrase" htmlFor={id} hint="Search runs on the text that can be extracted from the PDF.">
-      <input id={id} className="input" type="search" value={options.term} maxLength={500} placeholder="e.g. invoice" onChange={(e) => set('term', e.target.value)} disabled={disabled} />
+    <Field label={t('opt.search.label')} htmlFor={id} hint={t('opt.search.hint')}>
+      <input id={id} className="input" type="search" dir="auto" value={options.term} maxLength={500} placeholder={t('opt.search.placeholder')} onChange={(e) => set('term', e.target.value)} disabled={disabled} />
     </Field>
   );
 }
@@ -352,58 +372,58 @@ function SearchOptions({ options, set, disabled }) {
 // ------------------------------------------------------------------ Passwords
 function PasswordInput({ id, value, onChange, show, autoComplete, disabled, describedBy }) {
   return (
-    <input id={id} className="input" type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete} maxLength={128} disabled={disabled} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
+    <input id={id} className="input" type={show ? 'text' : 'password'} dir="ltr" value={value} autoComplete={autoComplete} maxLength={128} disabled={disabled} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
   );
 }
 
 function ShowToggle({ show, setShow }) {
+  const t = useT();
   return (
     <button type="button" className="btn btn-ghost btn-sm" aria-pressed={show} onClick={() => setShow(!show)}>
-      <Icon name={show ? 'eye-off' : 'eye'} size={16} /> {show ? 'Hide password' : 'Show password'}
+      <Icon name={show ? 'eye-off' : 'eye'} size={16} /> {show ? t('auth.hidePassword') : t('auth.showPassword')}
     </button>
   );
 }
 
 function ProtectOptions({ options, set, disabled }) {
+  const t = useT();
   const id = useId();
   const [show, setShow] = useState(false);
   const mismatch = options.confirm && options.password !== options.confirm;
   return (
     <>
-      <Field label="Password" htmlFor={`${id}-p`} hint="At least 4 characters: letters, digits, spaces and common symbols.">
+      <Field label={t('opt.protect.password')} htmlFor={`${id}-p`} hint={t('opt.protect.hint')}>
         <PasswordInput id={`${id}-p`} value={options.password} onChange={(v) => set('password', v)} show={show} autoComplete="new-password" disabled={disabled} />
       </Field>
-      <Field label="Confirm password" htmlFor={`${id}-c`} error={mismatch ? 'Passwords do not match.' : ''}>
+      <Field label={t('opt.protect.confirm')} htmlFor={`${id}-c`} error={mismatch ? t('auth.mismatch') : ''}>
         <PasswordInput id={`${id}-c`} value={options.confirm} onChange={(v) => set('confirm', v)} show={show} autoComplete="new-password" disabled={disabled} />
       </Field>
       <ShowToggle show={show} setShow={setShow} />
-      <p className="option-note is-warn"><Icon name="key" size={16} /> Keep the password safe – it can’t be recovered from the protected file.</p>
+      <p className="option-note is-warn"><Icon name="key" size={16} /> {t('opt.protect.warn')}</p>
     </>
   );
 }
 
 function UnlockOptions({ options, set, disabled }) {
+  const t = useT();
   const id = useId();
   const [show, setShow] = useState(false);
   return (
     <>
-      <Field label="Current PDF password" htmlFor={id}>
+      <Field label={t('opt.unlock.password')} htmlFor={id}>
         <PasswordInput id={id} value={options.password} onChange={(v) => set('password', v)} show={show} autoComplete="off" disabled={disabled} />
       </Field>
       <ShowToggle show={show} setShow={setShow} />
-      <p className="option-hint">Only unlock files you are allowed to open.</p>
+      <p className="option-hint">{t('opt.unlock.hint')}</p>
     </>
   );
 }
 
 // ------------------------------------------------------------------ Sign
-const SIGN_POSITIONS = [
-  ['top_left', 'Top left'], ['top_center', 'Top centre'], ['top_right', 'Top right'],
-  [null, ''], ['center', 'Centre'], [null, ''],
-  ['bottom_left', 'Bottom left'], ['bottom_center', 'Bottom centre'], ['bottom_right', 'Bottom right'],
-];
+const SIGN_POSITIONS = ['top_left', 'top_center', 'top_right', null, 'center', null, 'bottom_left', 'bottom_center', 'bottom_right'];
 
 function SignOptions({ options, set, info, files, disabled }) {
+  const t = useT();
   const id = useId();
   const sig = files.signature?.[0];
   const sigUrl = useObjectUrl(sig);
@@ -412,18 +432,18 @@ function SignOptions({ options, set, info, files, disabled }) {
     <>
       <div className="sign-layout">
         <fieldset className="pos-picker" disabled={disabled}>
-          <legend className="field-label">Position</legend>
-          <div className="pos-grid">
-            {SIGN_POSITIONS.map(([value, label], i) => (value ? (
-              <label key={value} className={`pos-cell ${options.position === value ? 'is-selected' : ''}`} title={label}>
+          <legend className="field-label">{t('opt.position')}</legend>
+          <div className="pos-grid" dir="ltr">
+            {SIGN_POSITIONS.map((value, i) => (value ? (
+              <label key={value} className={`pos-cell ${options.position === value ? 'is-selected' : ''}`} title={t(`opt.pos.${value}`)}>
                 <input type="radio" name="sign-pos" value={value} checked={options.position === value} onChange={() => set('position', value)} />
-                <span className="visually-hidden">{label}</span>
+                <span className="visually-hidden">{t(`opt.pos.${value}`)}</span>
                 <span className="pos-dot" aria-hidden="true" />
               </label>
             ) : <span key={i} className="pos-cell is-empty" aria-hidden="true" />))}
           </div>
         </fieldset>
-        <div className={`sign-preview v-${v} h-${h || 'center'}`} aria-hidden="true">
+        <div className={`sign-preview v-${v} h-${h || 'center'}`} dir="ltr" aria-hidden="true">
           <span className="preview-lines"><span /><span /><span /><span /></span>
           <span className="sign-preview-sig" style={{ width: `${Math.max(12, Math.min(100, (Number(options.width) || 50) / 2.1))}%` }}>
             {sigUrl ? <img src={sigUrl} alt="" /> : <Icon name="pen" size={18} />}
@@ -431,14 +451,14 @@ function SignOptions({ options, set, info, files, disabled }) {
         </div>
       </div>
       <div className="field-row">
-        <Field label="Page" htmlFor={`${id}-pg`} hint={info?.pageCount ? `1 to ${info.pageCount}` : undefined}>
+        <Field label={t('opt.sign.page')} htmlFor={`${id}-pg`} hint={info?.pageCount ? t('opt.range', { min: 1, max: info.pageCount }) : undefined}>
           <NumberInput id={`${id}-pg`} value={options.page} max={info?.pageCount} onChange={(val) => set('page', val)} disabled={disabled} />
         </Field>
-        <Field label="Signature width (mm)" htmlFor={`${id}-w`} hint="1 to 180 mm">
+        <Field label={t('opt.sign.width')} htmlFor={`${id}-w`} hint={t('opt.sign.widthHint')}>
           <NumberInput id={`${id}-w`} value={options.width} max={180} onChange={(val) => set('width', val)} disabled={disabled} />
         </Field>
       </div>
-      <input type="range" className="range" min={10} max={180} step={1} value={Number(options.width) || 50} onChange={(e) => set('width', Number(e.target.value))} aria-label="Signature width in millimetres" disabled={disabled} />
+      <input type="range" className="range" min={10} max={180} step={1} value={Number(options.width) || 50} onChange={(e) => set('width', Number(e.target.value))} aria-label={t('opt.sign.widthSlider')} disabled={disabled} />
     </>
   );
 }

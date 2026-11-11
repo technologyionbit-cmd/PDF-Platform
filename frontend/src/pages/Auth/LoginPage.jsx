@@ -4,9 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import { safeNextPath, useNavigate, useSearchParams } from '../../lib/router';
 import { getTool } from '../../config/tools';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import { useT } from '../../i18n';
+import { toolText } from '../../i18n/tools';
 
 export default function LoginPage() {
-  useDocumentTitle('Log in');
+  const t = useT();
+  useDocumentTitle(t('nav.login'));
   const { setUser } = useAuth();
   const navigate = useNavigate();
   const params = useSearchParams();
@@ -17,7 +20,7 @@ export default function LoginPage() {
   return (
     <AuthShell art={tool ? tool.id : 'sign-pdf'}>
       <Login
-        notice={tool ? `Log in to use ${tool.name}. Your selected files are still waiting on the tool page.` : params.get('next') ? 'Please log in to continue.' : ''}
+        notice={tool ? t('auth.login.toolNotice', { tool: toolText(t, tool) }) : params.get('next') ? t('auth.login.continueNotice') : ''}
         onLoginSuccess={(user) => { setUser(user); navigate(next, { replace: true }); }}
         onSwitchToRegister={() => navigate(`/register${keep}`)}
         onForgotPassword={() => navigate('/forgot-password')}

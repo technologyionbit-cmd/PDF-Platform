@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/immutability */
 import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
+import { useI18n } from "../../i18n";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
 import * as fabric from "fabric";
@@ -10,6 +11,7 @@ import fontkit from "@pdf-lib/fontkit";
 pdfjsLib.GlobalWorkerOptions.workerPort = new PdfjsWorker();
 
 const PdfEditor = ({ file, onCancel }) => {
+  const { t, tm } = useI18n();
   const [pdfDoc, setPdfDoc] = useState(null);
   const [totalPages, setTotalPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -72,7 +74,7 @@ const PdfEditor = ({ file, onCancel }) => {
   const loadPdf = async (file) => {
     try {
       setProcessing(true);
-      setMessage("Loading PDF...");
+      setMessage(t('editor.loading'));
       
       const arrayBuffer = await file.arrayBuffer();
       // Store an independent copy for pdf-lib since PDF.js may transfer/detach the original
@@ -91,7 +93,7 @@ const PdfEditor = ({ file, onCancel }) => {
       setMessage("");
     } catch (err) {
       console.error("PDF Load Error:", err);
-      setError(`Failed to load PDF: ${err.message || err.name}`);
+      setError(t('editor.loadFailed', { error: err.message || err.name }));
       setProcessing(false);
     }
   };
@@ -127,7 +129,7 @@ const PdfEditor = ({ file, onCancel }) => {
         return; // Normal cancellation, do not show error
       }
       console.error(err);
-      setError("Failed to render page.");
+      setError(t('editor.renderFailed'));
     }
   };
 
@@ -387,7 +389,7 @@ const PdfEditor = ({ file, onCancel }) => {
   const exportPdf = async () => {
     try {
       setProcessing(true);
-      setMessage("Exporting PDF...");
+      setMessage(t('editor.exporting'));
       
       // Save current page state robustly before export
       if (fabricCanvasRef.current) {
@@ -663,7 +665,7 @@ const PdfEditor = ({ file, onCancel }) => {
       const url = URL.createObjectURL(blob);
       
       setDownloadUrl(url);
-      setMessage("PDF exported successfully! Syncing with My Files...");
+      setMessage(t('editor.exportedSyncing'));
 
       // Sync with backend
       {
@@ -680,21 +682,21 @@ const PdfEditor = ({ file, onCancel }) => {
           
           const data = await response.json();
           if (response.status === 401) {
-            setMessage("PDF exported successfully! Log in to keep a copy in My Files.");
+            setMessage(t('editor.exportedLogin'));
           } else if (data.success) {
-            setMessage("Edited PDF saved to My Files successfully!");
+            setMessage(t('editor.saved'));
           } else {
-            setError(`Exported locally, but failed to save to My Files: ${data.message}`);
+            setError(t('editor.saveFailed', { error: tm(data.message) }));
           }
         } catch (uploadErr) {
           console.error("Upload error:", uploadErr);
-          setError("Exported locally, but failed to sync with My Files due to network error.");
+          setError(t('editor.syncFailed'));
         }
       }
 
     } catch (err) {
       console.error(err);
-      setError(`Failed to export PDF: ${err.message}`);
+      setError(t('editor.exportFailed', { error: err.message }));
     } finally {
       setProcessing(false);
     }
@@ -704,36 +706,36 @@ const PdfEditor = ({ file, onCancel }) => {
     <div className="pdf-editor-container">
       <div className="editor-toolbar">
         <div className="toolbar-group">
-          <button type="button" aria-pressed={activeMode === "select"} className={`tool-btn ${activeMode === "select" ? "active" : ""}`} onClick={() => setActiveMode("select")}>Select</button>
-          <button type="button" aria-pressed={activeMode === "text"} className={`tool-btn ${activeMode === "text" ? "active" : ""}`} onClick={() => setActiveMode("text")}>Text</button>
+          <button type="button" aria-pressed={activeMode === "select"} className={`tool-btn ${activeMode === "select" ? "active" : ""}`} onClick={() => setActiveMode("select")}>{t('editor.select')}</button>
+          <button type="button" aria-pressed={activeMode === "text"} className={`tool-btn ${activeMode === "text" ? "active" : ""}`} onClick={() => setActiveMode("text")}>{t('editor.text')}</button>
           <label className="tool-btn tool-btn-file">
-            Image
-            <input type="file" accept="image/png, image/jpeg" className="visually-hidden" aria-label="Add image" onChange={handleImageUpload} />
+            {t('editor.image')}
+            <input type="file" accept="image/png, image/jpeg" className="visually-hidden" aria-label={t('editor.addImage')} onChange={handleImageUpload} />
           </label>
-          <button type="button" aria-pressed={activeMode === "rect"} className={`tool-btn ${activeMode === "rect" ? "active" : ""}`} onClick={() => setActiveMode("rect")}>Rect</button>
-          <button type="button" aria-pressed={activeMode === "ellipse"} className={`tool-btn ${activeMode === "ellipse" ? "active" : ""}`} onClick={() => setActiveMode("ellipse")}>Ellipse</button>
-          <button type="button" aria-pressed={activeMode === "line"} className={`tool-btn ${activeMode === "line" ? "active" : ""}`} onClick={() => setActiveMode("line")}>Line</button>
-          <button type="button" aria-pressed={activeMode === "draw"} className={`tool-btn ${activeMode === "draw" ? "active" : ""}`} onClick={() => setActiveMode("draw")}>Draw</button>
+          <button type="button" aria-pressed={activeMode === "rect"} className={`tool-btn ${activeMode === "rect" ? "active" : ""}`} onClick={() => setActiveMode("rect")}>{t('editor.rect')}</button>
+          <button type="button" aria-pressed={activeMode === "ellipse"} className={`tool-btn ${activeMode === "ellipse" ? "active" : ""}`} onClick={() => setActiveMode("ellipse")}>{t('editor.ellipse')}</button>
+          <button type="button" aria-pressed={activeMode === "line"} className={`tool-btn ${activeMode === "line" ? "active" : ""}`} onClick={() => setActiveMode("line")}>{t('editor.line')}</button>
+          <button type="button" aria-pressed={activeMode === "draw"} className={`tool-btn ${activeMode === "draw" ? "active" : ""}`} onClick={() => setActiveMode("draw")}>{t('editor.draw')}</button>
         </div>
         
         <div className="toolbar-group">
-          <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} title="Text colour" aria-label="Text colour" />
-          <input type="number" value={fontSize} onChange={(e) => setFontSize(parseInt(e.target.value))} style={{width: '64px'}} title="Font size" aria-label="Font size" className="tool-num" />
-          <input type="color" value={strokeColor} onChange={(e) => setStrokeColor(e.target.value)} title="Stroke colour" aria-label="Stroke colour" />
-          <input type="number" value={strokeWidth} onChange={(e) => setStrokeWidth(parseInt(e.target.value))} style={{width: '56px'}} title="Stroke width" aria-label="Stroke width" className="tool-num" />
+          <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} title={t('editor.textColour')} aria-label={t('editor.textColour')} />
+          <input type="number" value={fontSize} onChange={(e) => setFontSize(parseInt(e.target.value))} style={{width: '64px'}} title={t('editor.fontSize')} aria-label={t('editor.fontSize')} className="tool-num" />
+          <input type="color" value={strokeColor} onChange={(e) => setStrokeColor(e.target.value)} title={t('editor.strokeColour')} aria-label={t('editor.strokeColour')} />
+          <input type="number" value={strokeWidth} onChange={(e) => setStrokeWidth(parseInt(e.target.value))} style={{width: '56px'}} title={t('editor.strokeWidth')} aria-label={t('editor.strokeWidth')} className="tool-num" />
         </div>
 
         <div className="toolbar-group">
-          <button type="button" className="tool-btn action-btn" onClick={deleteSelected}>Delete</button>
-          <button type="button" className="tool-btn cancel-btn" onClick={onCancel} disabled={processing}>Cancel</button>
-          <button type="button" className="tool-btn export-btn" onClick={exportPdf} disabled={processing}>Export PDF</button>
+          <button type="button" className="tool-btn action-btn" onClick={deleteSelected}>{t('editor.delete')}</button>
+          <button type="button" className="tool-btn cancel-btn" onClick={onCancel} disabled={processing}>{t('common.cancel')}</button>
+          <button type="button" className="tool-btn export-btn" onClick={exportPdf} disabled={processing}>{t('editor.export')}</button>
         </div>
       </div>
 
       <div className="editor-pagination">
-        <button type="button" className="page-btn" onClick={() => changePage(-1)} disabled={currentPage <= 1 || processing}>Prev</button>
-        <span>Page {currentPage} of {totalPages}</span>
-        <button type="button" className="page-btn" onClick={() => changePage(1)} disabled={currentPage >= totalPages || processing}>Next</button>
+        <button type="button" className="page-btn" onClick={() => changePage(-1)} disabled={currentPage <= 1 || processing}>{t('common.previous')}</button>
+        <span>{t('pagination.pageOf', { page: currentPage, total: totalPages })}</span>
+        <button type="button" className="page-btn" onClick={() => changePage(1)} disabled={currentPage >= totalPages || processing}>{t('common.next')}</button>
       </div>
 
       {message && <div className="editor-message" role="status">{message}</div>}
@@ -741,7 +743,7 @@ const PdfEditor = ({ file, onCancel }) => {
       
       {downloadUrl && (
         <div className="editor-download">
-          <a href={downloadUrl} download="edited_document.pdf" className="download-btn">Download PDF</a>
+          <a href={downloadUrl} download="edited_document.pdf" className="download-btn">{t('editor.download')}</a>
         </div>
       )}
 

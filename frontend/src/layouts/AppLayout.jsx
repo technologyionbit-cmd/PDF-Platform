@@ -1,12 +1,14 @@
 import '../styles/dashboard.css';
 import Icon from '../components/common/Icon';
 import { NavLink } from '../lib/router';
+import { useT } from '../i18n';
 
 /**
  * Dashboard / admin shell: sidebar navigation (horizontal tabs on small
  * screens) next to the page content.
  */
 export default function AppLayout({ label, nav, footerNav, children }) {
+  const t = useT();
   return (
     <div className="app-shell container">
       <aside className="app-sidebar">
@@ -18,7 +20,7 @@ export default function AppLayout({ label, nav, footerNav, children }) {
                 <NavLink to={item.to} end={item.end} className="app-nav-link">
                   <Icon name={item.icon} size={19} />
                   <span>{item.label}</span>
-                  {item.badge ? <span className="app-nav-badge" aria-label={`${item.badge} unread`}>{item.badge}</span> : null}
+                  {item.badge ? <span className="app-nav-badge" aria-label={t('count.unread', { count: item.badge })}>{item.badge}</span> : null}
                 </NavLink>
               </li>
             ))}

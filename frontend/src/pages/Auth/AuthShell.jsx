@@ -2,23 +2,20 @@ import '../../styles/auth.css';
 import ToolArt from '../../components/illustrations/ToolArt';
 import Icon from '../../components/common/Icon';
 import { TOOL_COUNT } from '../../config/tools';
-
-const POINTS = [
-  `All ${TOOL_COUNT} PDF tools with one account`,
-  'Results saved privately in My Files',
-  'Processing history and notifications',
-];
+import { useT } from '../../i18n';
 
 /** Two-panel auth layout: brand panel + form card. */
 export default function AuthShell({ children, art = 'merge-pdf' }) {
+  const t = useT();
+  const points = [t('auth.point.tools', { count: TOOL_COUNT }), t('auth.point.files'), t('auth.point.history')];
   return (
     <div className="auth-page">
       <div className="container auth-grid">
         <aside className="auth-aside" aria-hidden="true">
           <div className="auth-aside-art"><ToolArt toolId={art} size={260} /></div>
-          <p className="auth-aside-title">Your documents, handled.</p>
+          <p className="auth-aside-title">{t('auth.asideTitle')}</p>
           <ul>
-            {POINTS.map((p) => <li key={p}><Icon name="check" size={16} /> {p}</li>)}
+            {points.map((p) => <li key={p}><Icon name="check" size={16} /> {p}</li>)}
           </ul>
         </aside>
         <div className="auth-card">{children}</div>

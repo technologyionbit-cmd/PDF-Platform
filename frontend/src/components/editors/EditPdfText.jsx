@@ -2,12 +2,14 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
+import { useI18n } from "../../i18n";
 import * as pdfjsLib from "pdfjs-dist/build/pdf";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 
 const EditPdfText = ({ file, onBack, onComplete }) => {
+  const { t, tm } = useI18n();
   const [pdfDoc, setPdfDoc] = useState(null);
   const [pageNum, setPageNum] = useState(1);
   const [, setPageRendering] = useState(false);
@@ -32,7 +34,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
           setPdfDoc(pdf);
           setPageNum(1);
         } catch (err) {
-          setError(err.name === 'PasswordException' ? "This PDF is password protected." : "Could not load PDF.");
+          setError(err.name === 'PasswordException' ? t('opt.encrypted') : t('editor.couldNotLoad'));
         }
       };
       reader.readAsArrayBuffer(file);
@@ -170,7 +172,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
       
       onComplete(data);
     } catch (err) {
-      setError(err.message);
+      setError(tm(err.message));
     } finally {
       setProcessing(false);
     }
@@ -179,23 +181,23 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
   return (
     <div className="text-editor">
       <div className="editor-bar">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>Cancel</button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>{t('common.cancel')}</button>
         <div className="editor-bar-pages">
-          <button type="button" className="btn btn-ghost btn-sm" disabled={pageNum <= 1} onClick={() => setPageNum(p => p - 1)} aria-label="Previous page">‹ Prev</button>
-          <span aria-live="polite">Page {pageNum} of {pdfDoc?.numPages || 1}</span>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={pdfDoc && pageNum >= pdfDoc.numPages} onClick={() => setPageNum(p => p + 1)} aria-label="Next page">Next ›</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={pageNum <= 1} onClick={() => setPageNum(p => p - 1)} aria-label={t('editor.prevPage')}>‹ {t('common.previous')}</button>
+          <span aria-live="polite">{t('pagination.pageOf', { page: pageNum, total: pdfDoc?.numPages || 1 })}</span>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={pdfDoc && pageNum >= pdfDoc.numPages} onClick={() => setPageNum(p => p + 1)} aria-label={t('editor.nextPage')}>{t('common.next')} ›</button>
         </div>
         <button type="button" className="btn btn-primary btn-sm" onClick={handleSave} disabled={processing || Object.keys(modifications).length === 0}>
-          {processing ? "Saving..." : "Save Changes"}
+          {processing ? t('editor.saving') : t('editor.saveChanges')}
         </button>
       </div>
-      <p className="editor-help">Click any text on the page to change it. Changed text is shown on a white background.</p>
+      <p className="editor-help">{t('editor.help')}</p>
 
       {error && <div className="alert alert-error" role="alert"><div className="alert-body">{error}</div></div>}
 
       {isScanned && (
         <div className="alert alert-warning" role="status"><div className="alert-body">
-          This PDF does not contain selectable text. Text editing is not available for scanned/image-only PDFs.
+          {t('editor.scanned')}
         </div></div>
       )}
 
@@ -214,7 +216,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
                 type="text"
                 value={currentText}
                 onChange={(e) => handleTextChange(idx, e.target.value)}
-                aria-label={`Text on page ${pageNum}: ${item.str}`}
+                aria-label={t('editor.textItem', { page: pageNum, text: item.str })}
                 style={{
                   position: 'absolute',
                   left: `${item.x}px`,
@@ -244,7 +246,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
                   e.target.style.color = isModified ? 'black' : 'transparent';
                   e.target.style.background = isModified ? 'white' : 'transparent';
                 }}
-                title="Click to edit text"
+                title={t('editor.clickToEdit')}
               />
             );
           })}

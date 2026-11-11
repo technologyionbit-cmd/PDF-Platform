@@ -1,5 +1,7 @@
 import ToolArt from '../illustrations/ToolArt';
-import { formatFileSize } from '../../utils/format';
+import { formatFileSize, formatNumber } from '../../utils/format';
+import { useT } from '../../i18n';
+import { toolText } from '../../i18n/tools';
 
 /**
  * Honest processing feedback: a real percentage while the browser uploads
@@ -7,32 +9,33 @@ import { formatFileSize } from '../../utils/format';
  * the backend does not report processing progress, so none is invented.
  */
 export default function ProcessingPanel({ tool, progress }) {
+  const t = useT();
   const uploading = progress?.phase === 'uploading';
   const pct = uploading && progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
   return (
     <div className="process-panel" role="status" aria-live="polite" aria-busy="true">
       <div className="process-art is-working"><ToolArt toolId={tool.id} size={168} /></div>
-      <h2 className="process-title">{uploading ? 'Uploading your files' : `${tool.processing || 'Processing'}…`}</h2>
+      <h2 className="process-title">{uploading ? t('process.uploading') : `${toolText(t, tool, 'processing')}…`}</h2>
       <p className="process-text">
         {uploading
-          ? (progress.total ? `${formatFileSize(progress.loaded)} of ${formatFileSize(progress.total)} sent` : 'Sending your files to the server')
-          : 'The server is working on your document. Large files can take a little longer.'}
+          ? (progress.total ? t('process.sent', { loaded: formatFileSize(progress.loaded), total: formatFileSize(progress.total) }) : t('process.sending'))
+          : t('process.working')}
       </p>
       {pct !== null ? (
-        <div className="progress" role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div className="progress" role="progressbar" aria-label={t('process.uploadProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${formatNumber(pct)}%`}>
           <span className="progress-bar" style={{ width: `${pct}%` }} />
         </div>
       ) : (
-        <div className="progress is-indeterminate" role="progressbar" aria-label="Processing" aria-valuetext="Processing">
+        <div className="progress is-indeterminate" role="progressbar" aria-label={t('process.processing')} aria-valuetext={t('process.processing')}>
           <span className="progress-bar" />
         </div>
       )}
       <p className="process-step">
-        <span className={`process-dot ${uploading ? 'is-active' : 'is-done'}`} /> Upload
+        <span className={`process-dot ${uploading ? 'is-active' : 'is-done'}`} /> {t('process.stepUpload')}
         <span className="process-line" />
-        <span className={`process-dot ${uploading ? '' : 'is-active'}`} /> Process
+        <span className={`process-dot ${uploading ? '' : 'is-active'}`} /> {t('process.stepProcess')}
         <span className="process-line" />
-        <span className="process-dot" /> Download
+        <span className="process-dot" /> {t('process.stepDownload')}
       </p>
     </div>
   );

@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import useObjectUrl from '../../hooks/useObjectUrl';
 import Icon from '../common/Icon';
-import { fileExtension, fileTypeLabel, formatFileSize, pluralise } from '../../utils/format';
+import { fileExtension, fileTypeLabel, formatFileSize } from '../../utils/format';
 import { usePageThumbnail, useNearViewport, usePdfInfo } from '../../hooks/usePdf';
 import { fileKind } from '../../config/fileTypes';
+import { useT } from '../../i18n';
 
 function ImagePreview({ file }) {
   const url = useObjectUrl(file);
@@ -18,6 +19,7 @@ function PdfPreview({ file }) {
 }
 
 function FileMeta({ file }) {
+  const t = useT();
   const isPdf = fileExtension(file.name) === 'pdf';
   const info = usePdfInfo(isPdf ? file : null);
   return (
@@ -25,8 +27,8 @@ function FileMeta({ file }) {
       <span>{fileTypeLabel(file.type, file.name)}</span>
       <span aria-hidden="true">·</span>
       <span>{formatFileSize(file.size)}</span>
-      {isPdf && info && info.pageCount > 0 && (<><span aria-hidden="true">·</span><span>{pluralise(info.pageCount, 'page')}</span></>)}
-      {isPdf && info?.encrypted && (<><span aria-hidden="true">·</span><span className="file-meta-warn"><Icon name="lock" size={13} /> password-protected</span></>)}
+      {isPdf && info && info.pageCount > 0 && (<><span aria-hidden="true">·</span><span>{t('count.pages', { count: info.pageCount })}</span></>)}
+      {isPdf && info?.encrypted && (<><span aria-hidden="true">·</span><span className="file-meta-warn"><Icon name="lock" size={13} /> {t('file.protected')}</span></>)}
     </span>
   );
 }
@@ -36,6 +38,7 @@ function FileMeta({ file }) {
  * (drag and drop, or the up/down buttons for keyboard users).
  */
 export default function FileList({ slot, files, onRemove, onMove, onReplace, disabled }) {
+  const t = useT();
   const [dragIndex, setDragIndex] = useState(null);
   const [overIndex, setOverIndex] = useState(null);
   const replaceRef = useRef(null);
@@ -46,12 +49,12 @@ export default function FileList({ slot, files, onRemove, onMove, onReplace, dis
   const move = (from, to) => {
     if (to < 0 || to >= files.length || from === to) return;
     onMove(from, to);
-    setAnnounce(`${files[from].name} moved to position ${to + 1} of ${files.length}.`);
+    setAnnounce(t('file.moved', { name: files[from].name, pos: to + 1, total: files.length }));
   };
 
   return (
     <>
-      <ol className={`file-list ${reorder ? 'is-sortable' : ''}`} aria-label={slot.label}>
+      <ol className={`file-list ${reorder ? 'is-sortable' : ''}`} aria-label={t(`slot.${slot.label}`)}>
         {files.map((file, i) => (
           <li
             key={`${file.name}-${file.size}-${file.lastModified}-${i}`}
@@ -73,20 +76,20 @@ export default function FileList({ slot, files, onRemove, onMove, onReplace, dis
             <span className="file-actions">
               {reorder && (
                 <>
-                  <button type="button" className="icon-btn icon-btn-sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${file.name} up`}>
+                  <button type="button" className="icon-btn icon-btn-sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={t('file.moveUp', { name: file.name })}>
                     <Icon name="arrow-up" size={16} />
                   </button>
-                  <button type="button" className="icon-btn icon-btn-sm" onClick={() => move(i, i + 1)} disabled={i === files.length - 1} aria-label={`Move ${file.name} down`}>
+                  <button type="button" className="icon-btn icon-btn-sm" onClick={() => move(i, i + 1)} disabled={i === files.length - 1} aria-label={t('file.moveDown', { name: file.name })}>
                     <Icon name="arrow-down" size={16} />
                   </button>
                 </>
               )}
               {!slot.multiple && onReplace && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => replaceRef.current?.click()} disabled={disabled}>
-                  <Icon name="replace" size={16} /> Replace
+                  <Icon name="replace" size={16} /> {t('file.replace')}
                 </button>
               )}
-              <button type="button" className="icon-btn icon-btn-sm icon-btn-danger" onClick={() => onRemove(i)} disabled={disabled} aria-label={`Remove ${file.name}`}>
+              <button type="button" className="icon-btn icon-btn-sm icon-btn-danger" onClick={() => onRemove(i)} disabled={disabled} aria-label={t('file.remove', { name: file.name })}>
                 <Icon name="trash" size={16} />
               </button>
             </span>

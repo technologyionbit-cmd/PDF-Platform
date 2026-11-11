@@ -130,3 +130,21 @@ pre { font-family: var(--fh-font-mono); }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------------- RTL (Arabic) – Task 3
+ * Layout already uses logical properties, so it mirrors automatically. These rules
+ * cover the few direction-dependent details:
+ * - hover nudges on forward arrows move left in RTL;
+ * - the "before → after" arrow points the reading direction;
+ * - illustrations are NOT mirrored (they contain Latin format labels such as PDF/DOC);
+ * - physical page positions (signature, page numbers) are pinned to dir="ltr" in markup;
+ * - emails, codes, passwords and page lists are dir="ltr" in markup;
+ * - letter-spacing is reset for Arabic by tokens.css (:lang(ar)).
+ */
+[dir='rtl'] .arrow-flow { display: inline-block; transform: scaleX(-1); }
+[dir='rtl'] .tool-card:hover .tool-card-go { transform: translateX(-2px); }
+[dir='rtl'] .link-arrow:hover .icon { transform: translateX(-3px) scaleX(-1); }
+[dir='rtl'] .tool-card-go .icon { transform: scaleX(-1); }
+:lang(ar) .section-kicker, :lang(ar) .mega-menu-heading, :lang(ar) .app-sidebar-label, :lang(ar) .footer-col h2, :lang(ar) .data-table th { text-transform: none; }
+:lang(ar) .hero h1, :lang(ar) .tool-hero h1 { line-height: 1.35; }
+:lang(ar) h1, :lang(ar) h2, :lang(ar) h3 { line-height: 1.4; }

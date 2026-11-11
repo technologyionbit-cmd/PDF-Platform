@@ -6,6 +6,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { I18nProvider, useT } from './i18n';
 import { matchPath, RouterProvider, useLocation, useNavigate } from './lib/router';
 import SiteLayout from './layouts/SiteLayout';
 import HomePage from './pages/Home/HomePage';
@@ -46,18 +47,20 @@ function resolveRoute(pathname) {
 
 /** Sends logged-out visitors of protected pages to /login?next=…, and logged-in users away from /login. */
 function Redirect({ to }) {
+  const t = useT();
   const navigate = useNavigate();
   useEffect(() => { navigate(to, { replace: true }); }, [navigate, to]);
-  return <PageLoader label="Redirecting…" />;
+  return <PageLoader label={t('common.redirecting')} />;
 }
 
 function Routes() {
+  const t = useT();
   const { pathname, search } = useLocation();
   const { user, status, isAdmin } = useAuth();
   const match = resolveRoute(pathname);
   if (!match) return <NotFoundPage />;
   const { route, params } = match;
-  if ((route.auth || route.guestOnly) && status === 'loading') return <PageLoader label="Checking your session…" />;
+  if ((route.auth || route.guestOnly) && status === 'loading') return <PageLoader label={t('common.checkingSession')} />;
   if (route.auth && !user) return <Redirect to={`/login?next=${encodeURIComponent(pathname + search)}`} />;
   if (route.admin && !isAdmin) return <NotFoundPage forbidden />;
   if (route.guestOnly && user) {
@@ -82,11 +85,13 @@ function Shell() {
 export default function App() {
   return (
     <ThemeProvider>
-      <RouterProvider>
-        <AuthProvider>
-          <Shell />
-        </AuthProvider>
-      </RouterProvider>
+      <I18nProvider>
+        <RouterProvider>
+          <AuthProvider>
+            <Shell />
+          </AuthProvider>
+        </RouterProvider>
+      </I18nProvider>
     </ThemeProvider>
   );
 }

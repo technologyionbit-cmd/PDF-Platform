@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import Icon from '../common/Icon';
+import { useT } from '../../i18n';
 
 /** Password input with a show/hide toggle. */
 export default function PasswordField({ id, label, value, onChange, autoComplete, minLength, maxLength, hint, labelAction, required = true }) {
+  const t = useT();
   const [show, setShow] = useState(false);
   return (
     <div className="field">
@@ -15,6 +17,7 @@ export default function PasswordField({ id, label, value, onChange, autoComplete
           className="input"
           id={id}
           type={show ? 'text' : 'password'}
+          dir="ltr"
           autoComplete={autoComplete}
           value={value}
           minLength={minLength}
@@ -23,7 +26,7 @@ export default function PasswordField({ id, label, value, onChange, autoComplete
           aria-describedby={hint ? `${id}-hint` : undefined}
           required={required}
         />
-        <button type="button" className="input-affix-btn" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+        <button type="button" className="input-affix-btn" onClick={() => setShow((v) => !v)} aria-label={show ? t('auth.hidePassword') : t('auth.showPassword')} aria-pressed={show}>
           <Icon name={show ? 'eye-off' : 'eye'} size={18} />
         </button>
       </div>

@@ -4,9 +4,11 @@ import { Breadcrumbs } from '../../components/common/ui';
 import { TOOL_COUNT } from '../../config/tools';
 import { useLocation, useNavigate, useSearchParams } from '../../lib/router';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import { useT } from '../../i18n';
 
 export default function ToolsPage() {
-  useDocumentTitle('All PDF tools');
+  const t = useT();
+  useDocumentTitle(t('toolsPage.title'));
   const params = useSearchParams();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -14,9 +16,9 @@ export default function ToolsPage() {
     <div className="page">
       <div className="page-hero">
         <div className="container">
-          <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'All tools' }]} />
-          <h1>All PDF tools</h1>
-          <p className="page-lead">{TOOL_COUNT} tools to organize, optimize, convert, edit and secure your documents.</p>
+          <Breadcrumbs items={[{ label: t('nav.home'), to: '/' }, { label: t('gallery.all') }]} />
+          <h1>{t('toolsPage.title')}</h1>
+          <p className="page-lead">{t('toolsPage.lead', { count: TOOL_COUNT })}</p>
         </div>
       </div>
       <div className="container section-tight">

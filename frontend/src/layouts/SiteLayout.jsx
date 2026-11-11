@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import Header from '../components/navigation/Header';
 import Footer from '../components/navigation/Footer';
 import { useLocation } from '../lib/router';
+import { useT } from '../i18n';
 
 /**
  * Page shell: skip link, header, <main>, footer.
@@ -10,6 +11,7 @@ import { useLocation } from '../lib/router';
  * for in-page hash links).
  */
 export default function SiteLayout({ children, footer = true, wide = false }) {
+  const t = useT();
   const { pathname } = useLocation();
   const mainRef = useRef(null);
   // Compare with the previous path (not a 'first render' flag, which StrictMode's
@@ -22,7 +24,7 @@ export default function SiteLayout({ children, footer = true, wide = false }) {
   }, [pathname]);
   return (
     <div className={`site ${wide ? 'site-wide' : ''}`}>
-      <a href="#main" className="skip-link">Skip to content</a>
+      <a href="#main" className="skip-link">{t('nav.skip')}</a>
       <Header />
       <main id="main" ref={mainRef} tabIndex={-1} className="site-main">
         {children}

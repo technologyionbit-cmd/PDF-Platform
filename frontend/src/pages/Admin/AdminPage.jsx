@@ -1,6 +1,7 @@
 /*
  * Admin panel. Every request goes to the existing admin_*.php endpoints, which
  * enforce requireAdmin() on the server; the UI checks are for navigation only.
+ * Audit-log action codes (role_change…) are shown as codes with a translated label.
  */
 import { useEffect, useState } from 'react';
 import AppLayout, { PageHeader } from '../../layouts/AppLayout';
@@ -11,40 +12,43 @@ import useApi from '../../hooks/useApi';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import { getJson, postJson } from '../../services/api';
 import { Link } from '../../lib/router';
-import { fileTypeLabel, formatDateTime, formatFileSize } from '../../utils/format';
+import { fileTypeLabel, formatDateTime, formatFileSize, formatNumber } from '../../utils/format';
+import { useI18n, useT } from '../../i18n';
 import NotFoundPage from '../NotFound/NotFoundPage';
 
 const SECTIONS = {
-  overview: 'Admin overview',
-  users: 'Users',
-  'audit-logs': 'Audit logs',
-  notifications: 'Notifications',
+  overview: 'admin.overview.title',
+  users: 'admin.users.title',
+  'audit-logs': 'admin.audit.title',
+  notifications: 'nav.notifications',
 };
 
 const isActive = (u) => Number(u.is_active ?? 1) === 1;
 
 function ErrorBox({ error, onRetry }) {
+  const { t, tm } = useI18n();
   return (
-    <Alert tone="error" title={error.status === 403 ? 'Access denied' : 'Couldn’t load data'} action={onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Try again</button>}>
-      {error.status === 403 ? 'Access denied. Admin privileges required.' : error.message}
+    <Alert tone="error" title={error.status === 403 ? t('admin.denied') : t('dash.loadError')} action={onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>{t('error.retry')}</button>}>
+      {error.status === 403 ? t('admin.deniedText') : tm(error.message)}
     </Alert>
   );
 }
 
 // ------------------------------------------------------------------ Overview
 function Overview() {
+  const t = useT();
   const stats = useApi('admin_stats.php');
   const s = stats.data?.stats;
   const cards = s ? [
-    { label: 'Total users', value: s.users_count, icon: 'users', to: '/admin/users' },
-    { label: 'Admins', value: s.admin_count, icon: 'shield', to: '/admin/users' },
-    { label: 'Regular users', value: s.regular_users_count, icon: 'user', to: '/admin/users' },
-    { label: 'Files', value: s.files_count, icon: 'folder' },
-    { label: 'Processing jobs', value: s.processing_jobs_count, icon: 'history' },
+    { label: t('admin.stat.users'), value: s.users_count, icon: 'users', to: '/admin/users' },
+    { label: t('admin.stat.admins'), value: s.admin_count, icon: 'shield', to: '/admin/users' },
+    { label: t('admin.stat.regular'), value: s.regular_users_count, icon: 'user', to: '/admin/users' },
+    { label: t('admin.stat.files'), value: s.files_count, icon: 'folder' },
+    { label: t('admin.stat.jobs'), value: s.processing_jobs_count, icon: 'history' },
   ] : [];
   return (
     <>
-      <PageHeader title="Admin overview" description="Platform totals from the database." />
+      <PageHeader title={t('admin.overview.title')} description={t('admin.overview.sub')} />
       {stats.loading && !s ? <PageLoader /> : stats.error ? <ErrorBox error={stats.error} onRetry={stats.reload} /> : (
         <>
           <div className="stat-grid stat-grid-5">
@@ -52,7 +56,7 @@ function Overview() {
               const inner = (
                 <>
                   <span className="stat-icon"><Icon name={c.icon} size={20} /></span>
-                  <span className="stat-value">{c.value ?? '–'}</span>
+                  <span className="stat-value">{c.value !== undefined && c.value !== null ? formatNumber(c.value) : '–'}</span>
                   <span className="stat-label">{c.label}</span>
                 </>
               );
@@ -60,9 +64,9 @@ function Overview() {
             })}
           </div>
           <div className="admin-links">
-            <Link to="/admin/users" className="card admin-link"><Icon name="users" size={22} /><span><strong>Manage users</strong><small>Search, roles, access and details</small></span><Icon name="chevron-right" size={18} /></Link>
-            <Link to="/admin/audit-logs" className="card admin-link"><Icon name="file-text" size={22} /><span><strong>Audit logs</strong><small>Every administrative change</small></span><Icon name="chevron-right" size={18} /></Link>
-            <Link to="/admin/notifications" className="card admin-link"><Icon name="bell" size={22} /><span><strong>Notifications</strong><small>Send and review user notifications</small></span><Icon name="chevron-right" size={18} /></Link>
+            <Link to="/admin/users" className="card admin-link"><Icon name="users" size={22} /><span><strong>{t('admin.link.users')}</strong><small>{t('admin.link.usersText')}</small></span><Icon name="chevron-right" size={18} /></Link>
+            <Link to="/admin/audit-logs" className="card admin-link"><Icon name="file-text" size={22} /><span><strong>{t('admin.audit.title')}</strong><small>{t('admin.link.auditText')}</small></span><Icon name="chevron-right" size={18} /></Link>
+            <Link to="/admin/notifications" className="card admin-link"><Icon name="bell" size={22} /><span><strong>{t('nav.notifications')}</strong><small>{t('admin.link.notifText')}</small></span><Icon name="chevron-right" size={18} /></Link>
           </div>
         </>
       )}
@@ -72,6 +76,7 @@ function Overview() {
 
 // ------------------------------------------------------------------ User details modal
 function UserDetails({ userId, currentUserId, onClose, onChanged }) {
+  const { t, tm } = useI18n();
   const [details, setDetails] = useState(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -84,7 +89,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
     try {
       setDetails(await getJson('admin_user_details.php', { user_id: userId }));
     } catch (err) {
-      setError(err.message || 'Failed to fetch user details');
+      setError(tm(err.message) || t('admin.details.loadFailed'));
     }
   };
   // Fetch on open / when the user changes; state is set after the response.
@@ -104,11 +109,11 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
     try {
       await postJson('admin_update_user.php', { user_id: details.user.id, ...form });
       setEditing(false);
-      setSaved('User updated successfully.');
+      setSaved(t('admin.details.updated'));
       await load();
       onChanged();
     } catch (err) {
-      setError(err.message || 'Failed to update user.');
+      setError(tm(err.message) || t('admin.details.updateFailed'));
     } finally {
       setSaving(false);
     }
@@ -119,37 +124,37 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
     <Modal
       open
       size="lg"
-      title={editing ? 'Edit user' : 'User details'}
+      title={editing ? t('admin.details.editTitle') : t('admin.details.title')}
       onClose={saving ? undefined : onClose}
       footer={u && (editing ? (
         <>
-          <button type="button" className="btn btn-secondary" onClick={() => { setEditing(false); setError(''); }} disabled={saving}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>{saving && <Spinner size={16} />} Save changes</button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setEditing(false); setError(''); }} disabled={saving}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>{saving && <Spinner size={16} />} {t('admin.details.save')}</button>
         </>
       ) : (
         <>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
-          <button type="button" className="btn btn-primary" onClick={startEdit}><Icon name="pen" size={16} /> Edit user</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.close')}</button>
+          <button type="button" className="btn btn-primary" onClick={startEdit}><Icon name="pen" size={16} /> {t('admin.details.edit')}</button>
         </>
       ))}
     >
       {error && <Alert tone="error">{error}</Alert>}
       {saved && <Alert tone="success">{saved}</Alert>}
-      {!details && !error && <PageLoader label="Loading user details…" />}
+      {!details && !error && <PageLoader label={t('admin.details.loading')} />}
       {u && editing && (
         <div className="form-grid">
-          <Field label="Name" htmlFor="eu-name"><input id="eu-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label="Email" htmlFor="eu-email"><input id="eu-email" type="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-          <Field label="Role" htmlFor="eu-role" hint={self ? 'The server may refuse changes to your own role.' : undefined}>
+          <Field label={t('auth.name')} htmlFor="eu-name"><input id="eu-name" className="input" dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label={t('auth.email')} htmlFor="eu-email"><input id="eu-email" type="email" dir="ltr" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+          <Field label={t('dash.profile.role')} htmlFor="eu-role" hint={self ? t('admin.details.selfRole') : undefined}>
             <select id="eu-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <option value="user">User</option>
-              <option value="admin">Admin</option>
+              <option value="user">{t('role.user')}</option>
+              <option value="admin">{t('role.admin')}</option>
             </select>
           </Field>
-          <Field label="Status" htmlFor="eu-status">
+          <Field label={t('dash.col.status')} htmlFor="eu-status">
             <select id="eu-status" className="select" value={form.is_active} onChange={(e) => setForm({ ...form, is_active: parseInt(e.target.value, 10) })}>
-              <option value={1}>Active</option>
-              <option value={0}>Disabled</option>
+              <option value={1}>{t('admin.active')}</option>
+              <option value={0}>{t('admin.disabled')}</option>
             </select>
           </Field>
         </div>
@@ -157,36 +162,36 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
       {u && !editing && (
         <>
           <dl className="detail-list detail-list-2">
-            <div><dt>Name</dt><dd>{u.name}</dd></div>
-            <div><dt>Email</dt><dd className="break-all">{u.email}</dd></div>
-            <div><dt>Role</dt><dd><span className={`badge ${u.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{u.role}</span></dd></div>
-            <div><dt>Status</dt><dd><span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? 'Active' : 'Disabled'}</span></dd></div>
-            <div><dt>Created</dt><dd>{formatDateTime(u.created_at)}</dd></div>
-            <div><dt>Email verified</dt><dd>{Number(u.email_verified) === 1 ? 'Yes' : 'No'}</dd></div>
+            <div><dt>{t('auth.name')}</dt><dd dir="auto">{u.name}</dd></div>
+            <div><dt>{t('auth.email')}</dt><dd className="break-all" dir="ltr">{u.email}</dd></div>
+            <div><dt>{t('dash.profile.role')}</dt><dd><span className={`badge ${u.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{t(`role.${u.role}`)}</span></dd></div>
+            <div><dt>{t('dash.col.status')}</dt><dd><span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? t('admin.active') : t('admin.disabled')}</span></dd></div>
+            <div><dt>{t('dash.col.created')}</dt><dd>{formatDateTime(u.created_at)}</dd></div>
+            <div><dt>{t('admin.details.verified')}</dt><dd>{Number(u.email_verified) === 1 ? t('common.yes') : t('common.no')}</dd></div>
           </dl>
           <div className="stat-grid stat-grid-3 stat-grid-sm">
-            <div className="stat-card"><span className="stat-value">{details.stats?.files_count ?? 0}</span><span className="stat-label">Files</span></div>
-            <div className="stat-card"><span className="stat-value">{details.stats?.jobs_count ?? 0}</span><span className="stat-label">Processing jobs</span></div>
-            <div className="stat-card"><span className="stat-value">{details.stats?.notifications_count ?? 0}</span><span className="stat-label">Notifications</span></div>
+            <div className="stat-card"><span className="stat-value">{formatNumber(details.stats?.files_count ?? 0)}</span><span className="stat-label">{t('admin.stat.files')}</span></div>
+            <div className="stat-card"><span className="stat-value">{formatNumber(details.stats?.jobs_count ?? 0)}</span><span className="stat-label">{t('admin.stat.jobs')}</span></div>
+            <div className="stat-card"><span className="stat-value">{formatNumber(details.stats?.notifications_count ?? 0)}</span><span className="stat-label">{t('nav.notifications')}</span></div>
           </div>
-          <h3 className="modal-subtitle">Recent files</h3>
+          <h3 className="modal-subtitle">{t('admin.details.recentFiles')}</h3>
           {details.files?.length ? (
             <div className="table-wrap">
               <table className="data-table">
-                <thead><tr><th scope="col">File name</th><th scope="col">Type</th><th scope="col">Size</th><th scope="col">Date</th></tr></thead>
-                <tbody>{details.files.map((f) => <tr key={f.id}><td className="break-all">{f.original_name}</td><td>{fileTypeLabel(f.mime_type, f.original_name)}</td><td>{formatFileSize(f.file_size)}</td><td>{formatDateTime(f.created_at)}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">{t('dash.col.name')}</th><th scope="col">{t('dash.col.type')}</th><th scope="col">{t('dash.col.size')}</th><th scope="col">{t('dash.col.date')}</th></tr></thead>
+                <tbody>{details.files.map((f) => <tr key={f.id}><td className="break-all" dir="auto">{f.original_name}</td><td>{fileTypeLabel(f.mime_type, f.original_name)}</td><td>{formatFileSize(f.file_size)}</td><td>{formatDateTime(f.created_at)}</td></tr>)}</tbody>
               </table>
             </div>
-          ) : <p className="muted">No files found.</p>}
-          <h3 className="modal-subtitle">Recent processing</h3>
+          ) : <p className="muted">{t('admin.details.noFiles')}</p>}
+          <h3 className="modal-subtitle">{t('admin.details.recentJobs')}</h3>
           {details.jobs?.length ? (
             <div className="table-wrap">
               <table className="data-table">
-                <thead><tr><th scope="col">Operation</th><th scope="col">Status</th><th scope="col">Date</th><th scope="col">Error</th></tr></thead>
-                <tbody>{details.jobs.map((j) => <tr key={j.id}><td className="break-all">{j.operation_type}</td><td><StatusBadge status={j.status} /></td><td>{formatDateTime(j.created_at)}</td><td>{j.error_message || '–'}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">{t('admin.details.operation')}</th><th scope="col">{t('dash.col.status')}</th><th scope="col">{t('dash.col.date')}</th><th scope="col">{t('admin.details.error')}</th></tr></thead>
+                <tbody>{details.jobs.map((j) => <tr key={j.id}><td className="break-all" dir="auto">{j.operation_type}</td><td><StatusBadge status={j.status} /></td><td>{formatDateTime(j.created_at)}</td><td>{j.error_message ? tm(j.error_message) : '–'}</td></tr>)}</tbody>
               </table>
             </div>
-          ) : <p className="muted">No processing jobs found.</p>}
+          ) : <p className="muted">{t('admin.details.noJobs')}</p>}
         </>
       )}
     </Modal>
@@ -195,6 +200,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
 
 // ------------------------------------------------------------------ Users
 function Users({ currentUser }) {
+  const { t, tm } = useI18n();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [input, setInput] = useState('');
@@ -213,66 +219,76 @@ function Users({ currentUser }) {
     try {
       if (type === 'role') {
         await postJson('admin_update_role.php', { user_id: u.id, role: u.role === 'admin' ? 'user' : 'admin' });
-        setMessage({ tone: 'success', text: 'User role updated successfully.' });
+        setMessage({ tone: 'success', text: t('admin.users.roleUpdated') });
       } else {
         const next = !isActive(u);
         await postJson('admin_toggle_user.php', { user_id: u.id, is_active: next });
-        setMessage({ tone: 'success', text: `User ${next ? 'enabled' : 'disabled'} successfully.` });
+        setMessage({ tone: 'success', text: next ? t('admin.users.enabled') : t('admin.users.disabledMsg') });
       }
       users.reload();
     } catch (err) {
-      setMessage({ tone: 'error', text: err.status === 403 ? 'You do not have permission to perform this action.' : err.message });
+      setMessage({ tone: 'error', text: err.status === 403 ? t('admin.noPermission') : tm(err.message) });
     } finally {
       setBusy(null);
       setConfirm(null);
     }
   };
 
+  const confirmTitle = !confirm ? '' : confirm.type === 'role'
+    ? (confirm.user.role === 'admin' ? t('admin.confirm.removeAdmin') : t('admin.confirm.makeAdmin'))
+    : (isActive(confirm.user) ? t('admin.confirm.disable') : t('admin.confirm.enable'));
+  const confirmLabel = !confirm ? '' : confirm.type === 'role'
+    ? (confirm.user.role === 'admin' ? t('admin.users.makeUser') : t('admin.users.makeAdmin'))
+    : (isActive(confirm.user) ? t('admin.users.disable') : t('admin.users.enable'));
+  const confirmText = !confirm ? '' : confirm.type === 'role'
+    ? (confirm.user.role === 'admin' ? t('admin.confirm.removeAdminText') : t('admin.confirm.makeAdminText'))
+    : (isActive(confirm.user) ? t('admin.confirm.disableText') : t('admin.confirm.enableText'));
+
   return (
     <>
-      <PageHeader title="Users" description={pg ? `${pg.total} registered ${pg.total === 1 ? 'user' : 'users'}` : 'Registered users'} />
+      <PageHeader title={t('admin.users.title')} description={pg ? t('count.registeredUsers', { count: pg.total }) : t('admin.users.sub')} />
       {message && <Alert tone={message.tone} onClose={() => setMessage(null)}>{message.text}</Alert>}
       <form className="table-toolbar" role="search" onSubmit={(e) => { e.preventDefault(); setSearch(input.trim()); setPage(1); }}>
         <div className="search-field search-field-sm">
           <Icon name="search" size={17} className="search-field-icon" />
-          <label htmlFor="user-search" className="visually-hidden">Search users</label>
-          <input id="user-search" type="search" placeholder="Search by name or email" value={input} onChange={(e) => setInput(e.target.value)} />
+          <label htmlFor="user-search" className="visually-hidden">{t('admin.users.search')}</label>
+          <input id="user-search" type="search" placeholder={t('admin.users.searchPlaceholder')} value={input} onChange={(e) => setInput(e.target.value)} />
         </div>
-        <button type="submit" className="btn btn-primary btn-sm">Search</button>
-        {search && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setInput(''); setSearch(''); setPage(1); }}>Clear</button>}
+        <button type="submit" className="btn btn-primary btn-sm">{t('admin.users.searchButton')}</button>
+        {search && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setInput(''); setSearch(''); setPage(1); }}>{t('admin.users.clear')}</button>}
       </form>
       {users.error ? <ErrorBox error={users.error} onRetry={users.reload} /> : users.loading && !users.data ? <PageLoader /> : list.length === 0 ? (
-        <EmptyState art="users" title="No users found">{search ? `Nothing matches “${search}”.` : ''}</EmptyState>
+        <EmptyState art="users" title={t('admin.users.empty')}>{search ? t('admin.users.noMatch', { q: search }) : ''}</EmptyState>
       ) : (
         <div className={`table-wrap ${users.loading ? 'is-loading' : ''}`}>
           <table className="data-table responsive-table">
-            <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">{t('admin.col.user')}</th><th scope="col">{t('dash.profile.role')}</th><th scope="col">{t('dash.col.status')}</th><th scope="col">{t('admin.col.joined')}</th><th scope="col"><span className="visually-hidden">{t('dash.col.actions')}</span></th></tr></thead>
             <tbody>
               {list.map((u) => {
                 const self = String(currentUser?.id) === String(u.id);
                 return (
                   <tr key={u.id}>
-                    <td data-label="User">
+                    <td data-label={t('admin.col.user')}>
                       <span className="cell-user">
                         <span className="avatar avatar-sm" aria-hidden="true">{(u.name || u.email || '?').trim()[0].toUpperCase()}</span>
-                        <span className="cell-user-text"><strong>{u.name}{self && <span className="badge badge-neutral badge-xs">You</span>}</strong><small className="break-all">{u.email} · ID {u.id}</small></span>
+                        <span className="cell-user-text"><strong dir="auto">{u.name}{self && <span className="badge badge-neutral badge-xs">{t('admin.you')}</span>}</strong><small className="break-all"><bdi dir="ltr">{u.email}</bdi> · {t('admin.id', { id: u.id })}</small></span>
                       </span>
                     </td>
-                    <td data-label="Role"><span className={`badge ${u.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{u.role}</span></td>
-                    <td data-label="Status"><span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? 'Active' : 'Disabled'}</span></td>
-                    <td data-label="Joined">{formatDateTime(u.created_at)}</td>
+                    <td data-label={t('dash.profile.role')}><span className={`badge ${u.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{t(`role.${u.role}`)}</span></td>
+                    <td data-label={t('dash.col.status')}><span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? t('admin.active') : t('admin.disabled')}</span></td>
+                    <td data-label={t('admin.col.joined')}>{formatDateTime(u.created_at)}</td>
                     <td className="cell-actions">
                       {!self && (
                         <>
                           <button type="button" className="btn btn-secondary btn-sm" disabled={busy === u.id} onClick={() => setConfirm({ type: 'role', user: u })}>
-                            {busy === u.id ? 'Updating...' : u.role === 'admin' ? 'Make User' : 'Make Admin'}
+                            {busy === u.id ? t('admin.users.updating') : u.role === 'admin' ? t('admin.users.makeUser') : t('admin.users.makeAdmin')}
                           </button>
                           <button type="button" className={`btn btn-sm ${isActive(u) ? 'btn-danger-soft' : 'btn-success-soft'}`} disabled={busy === u.id} onClick={() => setConfirm({ type: 'toggle', user: u })}>
-                            {isActive(u) ? 'Disable' : 'Enable'}
+                            {isActive(u) ? t('admin.users.disable') : t('admin.users.enable')}
                           </button>
                         </>
                       )}
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDetailsId(u.id)}>View Details</button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDetailsId(u.id)}>{t('admin.users.details')}</button>
                     </td>
                   </tr>
                 );
@@ -281,23 +297,20 @@ function Users({ currentUser }) {
           </table>
         </div>
       )}
-      {pg && list.length > 0 && <Pagination page={pg.page} totalPages={pg.total_pages} total={pg.total} noun="users" onChange={setPage} disabled={users.loading} />}
+      {pg && list.length > 0 && <Pagination page={pg.page} totalPages={pg.total_pages} total={pg.total} countKey="count.users" onChange={setPage} disabled={users.loading} />}
       <ConfirmDialog
         open={Boolean(confirm)}
         busy={Boolean(busy)}
         tone={confirm?.type === 'toggle' && isActive(confirm.user) ? 'danger' : 'primary'}
-        title={confirm?.type === 'role' ? (confirm.user.role === 'admin' ? 'Remove admin rights?' : 'Make this user an admin?') : confirm && isActive(confirm.user) ? 'Disable this account?' : 'Enable this account?'}
-        confirmLabel={confirm?.type === 'role' ? (confirm.user.role === 'admin' ? 'Make User' : 'Make Admin') : confirm && isActive(confirm.user) ? 'Disable' : 'Enable'}
+        title={confirmTitle}
+        confirmLabel={confirmLabel}
         onConfirm={act}
         onCancel={() => setConfirm(null)}
       >
         {confirm && (
           <p>
-            <strong className="break-all">{confirm.user.name} ({confirm.user.email})</strong>{' '}
-            {confirm.type === 'role'
-              ? (confirm.user.role === 'admin' ? 'will lose access to the admin panel.' : 'will get full access to the admin panel.')
-              : isActive(confirm.user) ? 'will be signed out and can no longer log in.' : 'will be able to log in again.'}
-            {' '}This change is recorded in the audit log.
+            <strong className="break-all"><bdi>{confirm.user.name}</bdi> (<bdi dir="ltr">{confirm.user.email}</bdi>)</strong>{' '}
+            {confirmText} {t('admin.confirm.audited')}
           </p>
         )}
       </ConfirmDialog>
@@ -307,7 +320,7 @@ function Users({ currentUser }) {
 }
 
 // ------------------------------------------------------------------ Audit logs
-const ACTIONS = ['role_change', 'disable_user', 'enable_user', 'update_user_name', 'update_user_email'];
+const ACTIONS = ['role_change', 'disable_user', 'enable_user', 'update_user_name', 'update_user_email', 'send_notification'];
 
 function prettyDetails(raw) {
   if (!raw) return '–';
@@ -320,50 +333,53 @@ function prettyDetails(raw) {
 }
 
 function AuditLogs() {
+  const t = useT();
   const [page, setPage] = useState(1);
   const [action, setAction] = useState('');
   const logs = useApi('admin_audit_logs.php', { page, limit: 10, action });
   const list = logs.data?.logs || [];
   const pg = logs.data?.pagination;
+  const actionLabel = (a) => (ACTIONS.includes(a) ? t(`admin.action.${a}`) : a);
   return (
     <>
-      <PageHeader title="Audit logs" description="A record of every administrative change." />
+      <PageHeader title={t('admin.audit.title')} description={t('admin.audit.sub')} />
       <div className="table-toolbar">
         <div className="select-wrap">
-          <label htmlFor="audit-action" className="field-label-inline">Action</label>
+          <label htmlFor="audit-action" className="field-label-inline">{t('admin.audit.action')}</label>
           <select id="audit-action" className="select" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
-            <option value="">All actions</option>
-            {ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
+            <option value="">{t('admin.audit.allActions')}</option>
+            {ACTIONS.map((a) => <option key={a} value={a}>{actionLabel(a)} ({a})</option>)}
           </select>
         </div>
       </div>
-      {logs.error ? <ErrorBox error={logs.error} onRetry={logs.reload} /> : logs.loading && !logs.data ? <PageLoader label="Loading audit logs…" /> : list.length === 0 ? (
-        <EmptyState art="history" title="No audit logs found" />
+      {logs.error ? <ErrorBox error={logs.error} onRetry={logs.reload} /> : logs.loading && !logs.data ? <PageLoader label={t('admin.audit.loading')} /> : list.length === 0 ? (
+        <EmptyState art="history" title={t('admin.audit.empty')} />
       ) : (
         <div className={`table-wrap ${logs.loading ? 'is-loading' : ''}`}>
           <table className="data-table responsive-table">
-            <thead><tr><th scope="col">When</th><th scope="col">Admin</th><th scope="col">Action</th><th scope="col">Target user</th><th scope="col">Details</th></tr></thead>
+            <thead><tr><th scope="col">{t('admin.col.when')}</th><th scope="col">{t('admin.col.admin')}</th><th scope="col">{t('admin.audit.action')}</th><th scope="col">{t('admin.col.target')}</th><th scope="col">{t('admin.col.details')}</th></tr></thead>
             <tbody>
               {list.map((log) => (
                 <tr key={log.id}>
-                  <td data-label="When">{formatDateTime(log.created_at)}</td>
-                  <td data-label="Admin">{log.admin_name || log.admin_email || `ID: ${log.admin_id}`}</td>
-                  <td data-label="Action"><span className="badge badge-neutral mono">{log.action}</span></td>
-                  <td data-label="Target user">{log.target_user_name || log.target_user_email || (log.target_user_id ? `ID: ${log.target_user_id}` : 'System')}</td>
-                  <td data-label="Details"><pre className="details-pre">{prettyDetails(log.details)}</pre></td>
+                  <td data-label={t('admin.col.when')}>{formatDateTime(log.created_at)}</td>
+                  <td data-label={t('admin.col.admin')}><bdi>{log.admin_name || log.admin_email || t('admin.id', { id: log.admin_id })}</bdi></td>
+                  <td data-label={t('admin.audit.action')}><span className="badge badge-neutral mono" title={actionLabel(log.action)}>{log.action}</span></td>
+                  <td data-label={t('admin.col.target')}><bdi>{log.target_user_name || log.target_user_email || (log.target_user_id ? t('admin.id', { id: log.target_user_id }) : t('admin.system'))}</bdi></td>
+                  <td data-label={t('admin.col.details')}><pre className="details-pre" dir="ltr">{prettyDetails(log.details)}</pre></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {pg && list.length > 0 && <Pagination page={pg.page} totalPages={pg.total_pages} total={pg.total} noun="log entries" onChange={setPage} disabled={logs.loading} />}
+      {pg && list.length > 0 && <Pagination page={pg.page} totalPages={pg.total_pages} total={pg.total} countKey="count.logEntries" onChange={setPage} disabled={logs.loading} />}
     </>
   );
 }
 
 // ------------------------------------------------------------------ Notifications
 function AdminNotifications() {
+  const { t, tm } = useI18n();
   const [page, setPage] = useState(1);
   const [type, setType] = useState('');
   const [userId, setUserId] = useState('');
@@ -374,23 +390,24 @@ function AdminNotifications() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const [sendOk, setSendOk] = useState('');
+  const typeLabel = (x) => t(`admin.notif.type.${x}`);
 
   const send = async (e) => {
     e.preventDefault();
     setSendError('');
     setSendOk('');
-    if (!form.user_id || parseInt(form.user_id, 10) <= 0) return setSendError('User ID must be a positive integer.');
-    if (!form.title.trim()) return setSendError('Title cannot be empty.');
-    if (form.title.length > 150) return setSendError('Title cannot exceed 150 characters.');
-    if (!form.message.trim()) return setSendError('Message cannot be empty.');
+    if (!form.user_id || parseInt(form.user_id, 10) <= 0) return setSendError(t('admin.notif.errUser'));
+    if (!form.title.trim()) return setSendError(t('admin.notif.errTitle'));
+    if (form.title.length > 150) return setSendError(t('admin.notif.errTitleLong'));
+    if (!form.message.trim()) return setSendError(t('admin.notif.errMessage'));
     setSending(true);
     try {
       await postJson('admin_create_notification.php', { user_id: parseInt(form.user_id, 10), title: form.title, message: form.message, type: form.type });
-      setSendOk('Notification sent successfully.');
+      setSendOk(t('admin.notif.sent'));
       setForm({ user_id: '', title: '', message: '', type: 'info' });
       notes.reload();
     } catch (err) {
-      setSendError(err.status === 404 ? 'User not found.' : err.message || 'Failed to send notification.');
+      setSendError(err.status === 404 ? t('admin.notif.userNotFound') : tm(err.message) || t('admin.notif.sendFailed'));
     } finally {
       setSending(false);
     }
@@ -399,74 +416,76 @@ function AdminNotifications() {
 
   return (
     <>
-      <PageHeader title="Notifications" description="Send a notification to a user and review everything that has been sent." />
+      <PageHeader title={t('nav.notifications')} description={t('admin.notif.sub')} />
       <section className="card" aria-labelledby="send-title">
-        <h2 id="send-title" className="card-title"><Icon name="send" size={18} /> Send notification</h2>
+        <h2 id="send-title" className="card-title"><Icon name="send" size={18} /> {t('admin.notif.sendTitle')}</h2>
         {sendError && <Alert tone="error">{sendError}</Alert>}
         {sendOk && <Alert tone="success">{sendOk}</Alert>}
         <form onSubmit={send} className="form-grid form-grid-3">
-          <Field label="User ID" htmlFor="sn-user"><input id="sn-user" type="number" min="1" className="input" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} required /></Field>
-          <Field label="Title" htmlFor="sn-title" hint={`${form.title.length}/150`}><input id="sn-title" className="input" maxLength={150} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></Field>
-          <Field label="Type" htmlFor="sn-type">
+          <Field label={t('admin.notif.userId')} htmlFor="sn-user"><input id="sn-user" type="number" min="1" className="input" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} required /></Field>
+          <Field label={t('admin.notif.title')} htmlFor="sn-title" hint={`${formatNumber(form.title.length)}/${formatNumber(150)}`}><input id="sn-title" className="input" dir="auto" maxLength={150} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></Field>
+          <Field label={t('admin.notif.type')} htmlFor="sn-type">
             <select id="sn-type" className="select" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-              <option value="info">Info</option><option value="success">Success</option><option value="warning">Warning</option><option value="error">Error</option>
+              {['info', 'success', 'warning', 'error'].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
             </select>
           </Field>
-          <Field label="Message" htmlFor="sn-message" className="span-all"><textarea id="sn-message" className="input textarea" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} required /></Field>
-          <div className="span-all"><button type="submit" className="btn btn-primary" disabled={sending}>{sending ? <Spinner size={16} /> : <Icon name="send" size={16} />} {sending ? 'Sending...' : 'Send Notification'}</button></div>
+          <Field label={t('admin.notif.message')} htmlFor="sn-message" className="span-all"><textarea id="sn-message" className="input textarea" dir="auto" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} required /></Field>
+          <div className="span-all"><button type="submit" className="btn btn-primary" disabled={sending}>{sending ? <Spinner size={16} /> : <Icon name="send" size={16} />} {sending ? t('admin.notif.sending') : t('admin.notif.send')}</button></div>
         </form>
       </section>
 
       <div className="table-toolbar">
         <div className="select-wrap">
-          <label htmlFor="an-type" className="field-label-inline">Type</label>
+          <label htmlFor="an-type" className="field-label-inline">{t('admin.notif.type')}</label>
           <select id="an-type" className="select" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
-            <option value="">All types</option><option value="success">Success</option><option value="error">Error</option><option value="info">Info</option><option value="warning">Warning</option>
+            <option value="">{t('admin.notif.allTypes')}</option>
+            {['success', 'error', 'info', 'warning'].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
           </select>
         </div>
         <div className="select-wrap">
-          <label htmlFor="an-user" className="field-label-inline">User ID</label>
-          <input id="an-user" type="number" min="1" className="input input-narrow" placeholder="Any" value={userId} onChange={(e) => { setUserId(e.target.value); setPage(1); }} />
+          <label htmlFor="an-user" className="field-label-inline">{t('admin.notif.userId')}</label>
+          <input id="an-user" type="number" min="1" className="input input-narrow" placeholder={t('admin.notif.any')} value={userId} onChange={(e) => { setUserId(e.target.value); setPage(1); }} />
         </div>
       </div>
-      {notes.error ? <ErrorBox error={notes.error} onRetry={notes.reload} /> : notes.loading && !notes.data ? <PageLoader label="Loading notifications…" /> : list.length === 0 ? (
-        <EmptyState art="notifications" title="No notifications found" />
+      {notes.error ? <ErrorBox error={notes.error} onRetry={notes.reload} /> : notes.loading && !notes.data ? <PageLoader label={t('admin.notif.loading')} /> : list.length === 0 ? (
+        <EmptyState art="notifications" title={t('admin.notif.empty')} />
       ) : (
         <div className={`table-wrap ${notes.loading ? 'is-loading' : ''}`}>
           <table className="data-table responsive-table">
-            <thead><tr><th scope="col">When</th><th scope="col">User</th><th scope="col">Notification</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">{t('admin.col.when')}</th><th scope="col">{t('admin.col.user')}</th><th scope="col">{t('admin.col.notification')}</th><th scope="col">{t('admin.notif.type')}</th><th scope="col">{t('dash.col.status')}</th></tr></thead>
             <tbody>
               {list.map((n) => (
                 <tr key={n.id}>
-                  <td data-label="When">{formatDateTime(n.created_at)}</td>
-                  <td data-label="User">{n.user_name || n.user_email || (n.user_id ? `ID: ${n.user_id}` : 'Unknown User')}</td>
-                  <td data-label="Notification"><strong>{n.title}</strong><small className="cell-sub">{n.message}</small></td>
-                  <td data-label="Type"><span className={`badge badge-${n.type === 'info' ? 'primary' : n.type}`}>{n.type}</span></td>
-                  <td data-label="Status">{Number(n.is_read ?? 0) === 1 ? <span className="badge badge-neutral">Read</span> : <span className="badge badge-warning">Unread</span>}</td>
+                  <td data-label={t('admin.col.when')}>{formatDateTime(n.created_at)}</td>
+                  <td data-label={t('admin.col.user')}><bdi>{n.user_name || n.user_email || (n.user_id ? t('admin.id', { id: n.user_id }) : t('admin.unknownUser'))}</bdi></td>
+                  <td data-label={t('admin.col.notification')}><strong dir="auto">{tm(n.title)}</strong><small className="cell-sub" dir="auto">{tm(n.message)}</small></td>
+                  <td data-label={t('admin.notif.type')}><span className={`badge badge-${n.type === 'info' ? 'primary' : n.type}`}>{typeLabel(n.type)}</span></td>
+                  <td data-label={t('dash.col.status')}>{Number(n.is_read ?? 0) === 1 ? <span className="badge badge-neutral">{t('admin.notif.read')}</span> : <span className="badge badge-warning">{t('dash.notif.unread')}</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {pg && list.length > 0 && <Pagination page={pg.page} totalPages={pg.total_pages} total={pg.total} noun="notifications" onChange={setPage} disabled={notes.loading} />}
+      {pg && list.length > 0 && <Pagination page={pg.page} totalPages={pg.total_pages} total={pg.total} countKey="count.notifications" onChange={setPage} disabled={notes.loading} />}
     </>
   );
 }
 
 export default function AdminPage({ section = 'overview' }) {
+  const t = useT();
   const { user } = useAuth();
-  const title = SECTIONS[section];
-  useDocumentTitle(title || 'Admin');
-  if (!title) return <NotFoundPage />;
+  const titleKey = SECTIONS[section];
+  useDocumentTitle(titleKey ? t(titleKey) : t('nav.adminPanel'));
+  if (!titleKey) return <NotFoundPage />;
   const nav = [
-    { to: '/admin', label: 'Overview', icon: 'grid', end: true },
-    { to: '/admin/users', label: 'Users', icon: 'users' },
-    { to: '/admin/audit-logs', label: 'Audit logs', icon: 'file-text' },
-    { to: '/admin/notifications', label: 'Notifications', icon: 'bell' },
+    { to: '/admin', label: t('dash.overview'), icon: 'grid', end: true },
+    { to: '/admin/users', label: t('admin.users.title'), icon: 'users' },
+    { to: '/admin/audit-logs', label: t('admin.audit.title'), icon: 'file-text' },
+    { to: '/admin/notifications', label: t('nav.notifications'), icon: 'bell' },
   ];
   return (
-    <AppLayout label="Admin" nav={nav} footerNav={[{ to: '/dashboard', label: 'Back to dashboard', icon: 'arrow-left' }]}>
+    <AppLayout label={t('admin.label')} nav={nav} footerNav={[{ to: '/dashboard', label: t('admin.backToDashboard'), icon: 'arrow-left' }]}>
       {section === 'overview' && <Overview />}
       {section === 'users' && <Users currentUser={user} />}
       {section === 'audit-logs' && <AuditLogs />}
