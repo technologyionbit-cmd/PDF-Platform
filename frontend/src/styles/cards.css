@@ -31,6 +31,7 @@
 }
 .tool-card-lg .tool-card-art { height: 164px; }
 .tool-card-body { display: grid; gap: 4px; padding-inline: 4px; padding-inline-end: 36px; }
+.tool-card-badge { justify-self: start; margin-inline-start: 0; }
 .tool-card-title { font-size: 1.0625rem; font-weight: var(--fh-weight-semibold); letter-spacing: -0.01em; }
 .tool-card-lg .tool-card-title { font-size: 1.1875rem; }
 .tool-card-text { color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); line-height: 1.45; }

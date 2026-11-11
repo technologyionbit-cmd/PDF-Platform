@@ -19,8 +19,8 @@ async function readJson(response) {
  * unverified user tries to log in).
  */
 const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }) => {
-  const { t, tm } = useI18n();
-  const friendly = (err) => (err?.message === 'Failed to fetch' ? t('error.network') : tm(err?.message) || t('error.generic'));
+  const { t, tm, te } = useI18n();
+  const friendly = (err) => (err?.message === 'Failed to fetch' ? t('error.network') : te(err) || t('error.generic'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState(initialVerificationEmail);
   const [password, setPassword] = useState('');
@@ -46,11 +46,11 @@ const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }
     try {
       const { response, data } = await post('register.php', { name, email, password });
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Registration failed.');
+        throw Object.assign(new Error(data.message || 'Registration failed.'), { data });
       }
       setVerificationStep(true);
       if (data.email_sent === false) {
-        setError(tm(data.message));
+        setError(te(data));
       } else {
         setSuccessMsg(tm(data.message));
       }
@@ -69,7 +69,7 @@ const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }
     try {
       const { response, data } = await post('verify_email.php', { email, code: verificationCode });
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Verification failed.');
+        throw Object.assign(new Error(data.message || 'Verification failed.'), { data });
       }
       setVerified(true);
       setSuccessMsg(t('auth.verify.success'));
@@ -88,7 +88,7 @@ const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }
     try {
       const { response, data } = await post('resend_verification.php', { email });
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Failed to resend code.');
+        throw Object.assign(new Error(data.message || 'Failed to resend code.'), { data });
       }
       setSuccessMsg(tm(data.message));
     } catch (err) {

@@ -9,7 +9,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 
 const EditPdfText = ({ file, onBack, onComplete }) => {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   const [pdfDoc, setPdfDoc] = useState(null);
   const [pageNum, setPageNum] = useState(1);
   const [, setPageRendering] = useState(false);
@@ -168,11 +168,11 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
       });
       
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Failed to edit PDF");
+      if (!response.ok) throw Object.assign(new Error(data.message || "Failed to edit PDF"), { data });
       
       onComplete(data);
     } catch (err) {
-      setError(tm(err.message));
+      setError(te(err));
     } finally {
       setProcessing(false);
     }

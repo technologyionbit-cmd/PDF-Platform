@@ -33,7 +33,7 @@ function fh_storage_root(): string
 /** Absolute path of a storage sub-directory (files|tmp|logs), created on demand. */
 function fh_storage_dir(string $area = 'files'): string
 {
-    if (!in_array($area, ['files', 'tmp', 'logs', 'cache'], true)) {
+    if (!in_array($area, ['files', 'tmp', 'logs', 'cache', 'locks'], true)) {
         throw new InvalidArgumentException('Unknown storage area.');
     }
     $dir = fh_storage_root() . '/' . $area;
@@ -119,18 +119,22 @@ function fh_sanitize_filename(string $name, string $fallback = 'document'): stri
 }
 
 /**
- * Remove stale working files.
- *  - everything in storage/tmp older than TEMP_FILE_TTL_MINUTES (default 60)
- *  - intermediate files (…_input_…, …_render_…, …_text_…) left in storage/files
- *    that are not registered to any user
- *  - optional: registered outputs older than FILE_RETENTION_DAYS (0 = keep forever)
+ * Storage housekeeping (Task 4 retention rules). Returns counts.
  *
- * Returns counts. Never touches the legacy uploads directory.
+ *  - storage/tmp: every file older than TEMP_FILE_TTL_MINUTES (default 24 hours)
+ *  - storage/files: files that are NOT registered to any user (intermediate inputs,
+ *    renders and partial outputs of failed or interrupted jobs) once older than the
+ *    same TTL. Registered user files are never touched by this rule.
+ *  - registered outputs whose expires_at has passed (set at creation from
+ *    FILE_RETENTION_DAYS; NULL = kept by the user or created before retention
+ *    existed). Without the expires_at column (migration not yet run) nothing expires.
+ *
+ * Never touches the legacy uploads directory.
  */
 function fh_cleanup_storage(?PDO $pdo = null, bool $dryRun = false): array
 {
     $stats = ['tmp' => 0, 'intermediate' => 0, 'expired_outputs' => 0];
-    $ttl = max(5, fh_env_int('TEMP_FILE_TTL_MINUTES', 60)) * 60;
+    $ttl = fh_temp_ttl_minutes() * 60;
     $now = time();
 
     $tmp = fh_storage_root() . '/tmp';
@@ -151,20 +155,25 @@ function fh_cleanup_storage(?PDO $pdo = null, bool $dryRun = false): array
     $files = fh_storage_root() . '/files';
     if (is_dir($files)) {
         $registered = null;
+        if ($pdo) {
+            // One query instead of one per file.
+            $registered = array_flip($pdo->query('SELECT stored_name FROM files')->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        }
         foreach (new DirectoryIterator($files) as $entry) {
-            if ($entry->isDot() || !$entry->isFile()) {
+            if ($entry->isDot() || !$entry->isFile() || $entry->getFilename()[0] === '.') {
                 continue;
             }
             $name = $entry->getFilename();
-            if (!preg_match('/_(input|render|text)_[0-9a-f]{6,}/', $name) || $now - $entry->getMTime() <= $ttl) {
+            if ($now - $entry->getMTime() <= $ttl) {
                 continue;
             }
-            if ($pdo) {
-                $stmt = $pdo->prepare('SELECT 1 FROM files WHERE stored_name = ? LIMIT 1');
-                $stmt->execute([$name]);
-                if ($stmt->fetchColumn()) {
+            if ($registered === null) {
+                // Without a database only clearly intermediate names are removed.
+                if (!preg_match('/_(input|render|text)_[0-9a-f]{6,}/', $name)) {
                     continue;
                 }
+            } elseif (isset($registered[$name])) {
+                continue;
             }
             if (!$dryRun) {
                 @unlink($entry->getPathname());
@@ -173,35 +182,66 @@ function fh_cleanup_storage(?PDO $pdo = null, bool $dryRun = false): array
         }
     }
 
-    $retentionDays = fh_env_int('FILE_RETENTION_DAYS', 0);
-    if ($pdo && $retentionDays > 0) {
-        $cutoff = date('Y-m-d H:i:s', $now - $retentionDays * 86400);
-        $stmt = $pdo->prepare('SELECT id, stored_name FROM files WHERE created_at < ?');
-        $stmt->execute([$cutoff]);
+    if ($pdo && fh_schema_has($pdo, 'files', 'expires_at')) {
+        $stmt = $pdo->query('SELECT id, stored_name FROM files WHERE expires_at IS NOT NULL AND expires_at < NOW()');
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $path = fh_storage_root() . '/files/' . $row['stored_name'];
-            if (!fh_is_safe_stored_name((string)$row['stored_name'])) {
+            $stats['expired_outputs']++;
+            if ($dryRun) {
                 continue;
             }
-            if (!$dryRun) {
+            $pdo->prepare('DELETE FROM processing_job_files WHERE file_id = ?')->execute([$row['id']]);
+            $pdo->prepare('DELETE FROM files WHERE id = ?')->execute([$row['id']]);
+            if (fh_is_safe_stored_name((string)$row['stored_name'])) {
+                $path = fh_storage_root() . '/files/' . $row['stored_name'];
                 if (is_file($path)) {
                     @unlink($path);
                 }
-                $pdo->prepare('DELETE FROM files WHERE id = ?')->execute([$row['id']]);
             }
-            $stats['expired_outputs']++;
         }
     }
 
     return $stats;
 }
 
-/** Opportunistic cleanup: runs on roughly 1 in 50 requests (CLI cron is preferred). */
+/**
+ * Close jobs left in "pending"/"processing" for longer than STALE_JOB_MINUTES
+ * (worker killed by the web server, server restart...). Returns the count.
+ */
+function fh_close_stale_jobs(PDO $pdo, bool $dryRun = false): int
+{
+    $minutes = fh_stale_job_minutes();
+    $where = "status IN ('pending','processing') AND created_at < (NOW() - INTERVAL {$minutes} MINUTE)";
+    $count = (int)$pdo->query("SELECT COUNT(*) FROM processing_jobs WHERE {$where}")->fetchColumn();
+    if ($count > 0 && !$dryRun) {
+        $pdo->exec("UPDATE processing_jobs SET status = 'failed', error_message = 'Processing did not complete.', completed_at = NOW() WHERE {$where}");
+    }
+    return $count;
+}
+
+/**
+ * Opportunistic cleanup during normal requests, at most once every 10 minutes
+ * per server and never in parallel (bin/cleanup.php on a schedule is preferred).
+ */
 function fh_maybe_cleanup(?PDO $pdo): void
 {
     try {
-        if (random_int(1, 50) === 1) {
+        $marker = fh_storage_dir('locks') . '/cleanup.last';
+        if (is_file($marker) && time() - (int)@filemtime($marker) < 600) {
+            return;
+        }
+        $fh = @fopen(fh_storage_dir('locks') . '/cleanup.lock', 'c');
+        if ($fh === false || !flock($fh, LOCK_EX | LOCK_NB)) {
+            return;
+        }
+        try {
+            @touch($marker);
             fh_cleanup_storage($pdo);
+            if ($pdo) {
+                fh_close_stale_jobs($pdo);
+            }
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
         }
     } catch (Throwable $e) {
         error_log('[fileaholic] cleanup failed: ' . $e->getMessage());

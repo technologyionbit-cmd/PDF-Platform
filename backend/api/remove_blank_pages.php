@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $user = requireUser($pdo);
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 $jobId = null;
 
@@ -95,23 +99,12 @@ try {
     }
 
     $renderPattern = $uploadsDirectory . '/remove_blank_render_' . $token . '-%d.png';
-    // This path is generated server-side. Do not use escapeshellarg() here on
-    // Windows: it replaces %d and prevents Ghostscript from numbering pages.
-    $quotedRenderPattern = '"' . str_replace('"', '""', $renderPattern) . '"';
-    $command =
-        escapeshellarg($ghostscript) .
-        ' -sDEVICE=pnggray' .
-        ' -r120' .
-        ' -dFirstPage=1' .
-        ' -dLastPage=' . $totalPages .
-        ' -dNOPAUSE' .
-        ' -dBATCH' .
-        ' -dSAFER' .
-        ' -sOutputFile=' . $quotedRenderPattern .
-        ' ' . escapeshellarg($temporaryInput) .
-        ' 2>&1';
-
-    exec($command, $commandOutput, $returnCode);
+    // Arguments go to Ghostscript without a shell, so %d reaches it unchanged.
+    fh_ghostscript_run([
+        '-sDEVICE=pnggray', '-r120', '-dFirstPage=1', '-dLastPage=' . $totalPages,
+        '-dNOPAUSE', '-dBATCH', '-sOutputFile=' . $renderPattern, $temporaryInput,
+    ], 'Ghostscript failed to render the PDF pages.', ['outputs' => [str_replace('%d', '*', $renderPattern)]]);
+    $returnCode = 0;
 
     if ($returnCode !== 0) {
         throw new RuntimeException('Ghostscript failed to render the PDF pages.');

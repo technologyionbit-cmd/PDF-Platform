@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $user = requireUser($pdo);
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 
 $jobId = null;
@@ -70,9 +74,7 @@ try {
         throw new RuntimeException('Only PDF files are supported.');
     }
 
-    if (filesize($uploadedFile) > 25 * 1024 * 1024) {
-        throw new RuntimeException('The PDF must not exceed 25 MB.');
-    }
+    // Size limits: one per upload kind (MAX_UPLOAD_MB_*), enforced by fh_validate_uploads().
 
     $signature = file_get_contents($uploadedFile, false, null, 0, 5);
 
@@ -136,6 +138,7 @@ try {
         throw new RuntimeException('The PDF must not contain more than 500 pages.');
     }
 
+    $searchDeadline = microtime(true) + max(1, fh_env_int('GHOSTSCRIPT_TIMEOUT_SECONDS', 60));
     $totalMatches = 0;
     $pages = [];
     $pageMatches = [];
@@ -145,19 +148,12 @@ try {
         $pageTextPath = $uploadsDirectory . '/search_pdf_text_' . $token . '_' . $pageNumber . '.txt';
         $temporaryTextFiles[] = $pageTextPath;
 
-        $command =
-            escapeshellarg($ghostscript) .
-            ' -sDEVICE=txtwrite' .
-            ' -dFirstPage=' . $pageNumber .
-            ' -dLastPage=' . $pageNumber .
-            ' -dNOPAUSE' .
-            ' -dBATCH' .
-            ' -dSAFER' .
-            ' -sOutputFile=' . escapeshellarg($pageTextPath) .
-            ' ' . escapeshellarg($temporaryInput) .
-            ' 2>&1';
-
-        exec($command, $commandOutput, $returnCode);
+        // One overall time budget for the whole search (GHOSTSCRIPT_TIMEOUT_SECONDS).
+        fh_ghostscript_run([
+            '-sDEVICE=txtwrite', '-dFirstPage=' . $pageNumber, '-dLastPage=' . $pageNumber,
+            '-dNOPAUSE', '-dBATCH', '-sOutputFile=' . $pageTextPath, $temporaryInput,
+        ], "Ghostscript could not extract text from page {$pageNumber}.", ['deadline' => $searchDeadline, 'outputs' => [$pageTextPath]]);
+        $returnCode = 0;
 
         if ($returnCode !== 0 || !file_exists($pageTextPath)) {
             throw new RuntimeException("Ghostscript could not extract text from page {$pageNumber}.");

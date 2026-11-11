@@ -60,6 +60,8 @@ function fh_send_api_headers(): void
     if (headers_sent()) {
         return;
     }
+    // Adds error_code to failure responses that only carry an English message (lib/errors.php).
+    ob_start('fh_api_output_filter');
     header('Content-Type: application/json; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');
@@ -85,8 +87,37 @@ function fh_send_api_headers(): void
     }
 
     if (!in_array($method, ['GET', 'HEAD'], true) && $origin !== '' && !fh_origin_is_trusted($origin)) {
-        fh_json_exit(false, 'Request origin is not allowed.', null, 403);
+        fh_api_error('origin_not_allowed');
     }
+
+    if (fh_endpoint_is_disabled(fh_current_endpoint())) {
+        fh_api_error('endpoint_disabled');
+    }
+}
+
+/** Name of the requested api/<name>.php script ('' when unknown, e.g. CLI). */
+function fh_current_endpoint(): string
+{
+    $script = (string)($_SERVER['SCRIPT_FILENAME'] ?? $_SERVER['SCRIPT_NAME'] ?? '');
+    return $script === '' ? '' : basename(str_replace('\\', '/', $script), '.php');
+}
+
+/**
+ * Endpoints switched off by configuration (DISABLED_ENDPOINTS, comma separated
+ * names without ".php"). Default: crop and upload_file, which no frontend
+ * workflow uses (Task 4 audit). Set DISABLED_ENDPOINTS= (empty) to re-enable them.
+ */
+function fh_endpoint_is_disabled(string $endpoint): bool
+{
+    if ($endpoint === '') {
+        return false;
+    }
+    $raw = getenv('DISABLED_ENDPOINTS');
+    if ($raw === false) {
+        $raw = $_ENV['DISABLED_ENDPOINTS'] ?? $_SERVER['DISABLED_ENDPOINTS'] ?? 'crop,upload_file';
+    }
+    $list = array_filter(array_map(static fn($s) => strtolower(trim(str_replace('.php', '', $s))), explode(',', (string)$raw)));
+    return in_array(strtolower($endpoint), $list, true);
 }
 
 function fh_json_exit(bool $success, string $message, ?array $data = null, int $status = 200): void

@@ -5,6 +5,8 @@ import { fileKind } from '../../config/fileTypes';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from '../../lib/router';
 import { uploadForm } from '../../services/api';
+import { engineState, uploadLimit, useCapabilities } from '../../services/capabilities';
+import { formatFileSize } from '../../utils/format';
 import { clearPending, loadPending, savePending } from '../../services/pendingFiles';
 import { usePdfInfo } from '../../hooks/usePdf';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
@@ -63,6 +65,9 @@ export default function ToolPage({ toolId }) {
   const fileCount = Object.values(files).reduce((n, l) => n + l.length, 0);
   const inputSize = Object.values(files).flat().reduce((n, f) => n + f.size, 0);
   const needsLogin = !user && tool.mode !== 'editor';
+  // External engine (Ghostscript / ConvertAPI) not set up on this server: say so before any upload.
+  const caps = useCapabilities();
+  const engineMissing = engineState(caps, tool) === 'missing';
 
   useEffect(() => { savePending(tool.id, files, options); }, [tool.id, files, options]);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -76,9 +81,17 @@ export default function ToolPage({ toolId }) {
 
   const setOption = useCallback((key, value) => { setOptions((o) => ({ ...o, [key]: value })); setNotice(''); }, []);
 
-  const addFiles = (slot, list) => {
+  const addFiles = (slot, incoming) => {
     setRejected('');
     setNotice('');
+    // Same per-file limit the server enforces (capabilities.php); checked before uploading.
+    const limit = uploadLimit(caps, slot.kind);
+    const tooBig = limit ? incoming.filter((f) => f.size > limit) : [];
+    const list = tooBig.length ? incoming.filter((f) => !tooBig.includes(f)) : incoming;
+    if (tooBig.length) {
+      setRejected(t('upload.tooLarge', { count: tooBig.length, names: tooBig.map((f) => `“${f.name}”`).join(', '), size: formatFileSize(limit) }));
+    }
+    if (!list.length) return;
     setFiles((prev) => {
       const current = prev[slot.id] || [];
       const next = slot.multiple ? [...current, ...list] : [list[0]];
@@ -133,6 +146,7 @@ export default function ToolPage({ toolId }) {
       navigate(`/login?next=${encodeURIComponent(toolPath(tool))}`);
       return;
     }
+    if (engineMissing) return;
     if (tool.mode === 'editor' || tool.mode === 'text-editor') {
       setPhase('editing');
       return;
@@ -157,7 +171,7 @@ export default function ToolPage({ toolId }) {
         setPhase('done');
         clearPending(tool.id);
       } else {
-        setError({ message: data.message || t('error.toolFailed', { tool: toolName }), status });
+        setError({ message: data.message || t('error.toolFailed', { tool: toolName }), status, code: data.error_code, params: data.error_params });
         setPhase('error');
       }
     } catch (err) {
@@ -217,8 +231,18 @@ export default function ToolPage({ toolId }) {
     </div>
   );
 
+  const setupNotice = engineMissing && (
+    <div className="alert alert-warning setup-notice" role="status" id="setup-notice" data-testid="engine-notice" data-engine={tool.engine}>
+      <Icon name="alert-circle" size={20} className="alert-icon" />
+      <div className="alert-body">
+        <strong className="alert-title">{t(`tool.setup.${tool.engine}.title`, { tool: toolName })}</strong>
+        {t(`tool.setup.${tool.engine}.text`)}
+      </div>
+    </div>
+  );
+
   const actionButton = (
-    <button type="button" className="btn btn-primary btn-lg btn-block tool-action" onClick={run} disabled={authStatus === 'loading'} aria-describedby={notice ? 'tool-notice' : undefined}>
+    <button type="button" className="btn btn-primary btn-lg btn-block tool-action" onClick={run} disabled={authStatus === 'loading' || (engineMissing && !needsLogin)} aria-describedby={notice ? 'tool-notice' : engineMissing ? 'setup-notice' : undefined}>
       {authStatus === 'loading' ? <Spinner size={18} /> : needsLogin ? <Icon name="log-in" size={20} /> : <Icon name="arrow-right" size={20} />}
       {needsLogin ? t('tool.loginToContinue') : toolText(t, tool, 'action')}
     </button>
@@ -260,6 +284,7 @@ export default function ToolPage({ toolId }) {
           renderSlot(tool.inputs[0], true)
         )}
         {rejected && <Alert tone="error" onClose={() => setRejected('')}>{rejected}</Alert>}
+        {setupNotice}
         {loginGate}
       </div>
     );
@@ -286,6 +311,7 @@ export default function ToolPage({ toolId }) {
                 <Icon name="alert-circle" size={18} /> <span>{tm(notice)}</span>
               </div>
             )}
+            {setupNotice}
             {loginGate}
             {actionButton}
             {!ready && !notice && <p className="option-hint center">{t('tool.completeSteps')}</p>}

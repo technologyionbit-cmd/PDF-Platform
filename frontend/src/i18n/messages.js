@@ -83,3 +83,26 @@ export function translateMessage(message, { lang, dict, t }, depth = 0) {
   }
   return message;
 }
+
+/**
+ * Text for an API error (Task 4). Accepts an Error with `.data`, a response body
+ * ({ message, error_code, error_params }) or { message, code, params }.
+ *   English: the server's own English message (most specific), else the code text.
+ *   Other languages: an exact translation of the message if catalogued, else the
+ *   translation of the stable error code, else the English message (untranslated).
+ */
+export function translateError(err, { lang, dict, t }) {
+  if (!err) return '';
+  const data = err.data && typeof err.data === 'object' ? err.data : err;
+  const message = (typeof err.message === 'string' && err.message) || (typeof data.message === 'string' && data.message) || '';
+  const code = err.code || data.error_code || '';
+  const params = err.params || data.error_params || {};
+  const hasCode = code && dict && Object.prototype.hasOwnProperty.call(dict, `errc.${code}`);
+  if (lang === 'en' || !dict) return message || (code ? t(`errc.${code}`, params) : '');
+  if (message) {
+    const exact = translateMessage(message, { lang, dict, t });
+    if (exact !== message) return exact;
+  }
+  if (hasCode && code !== 'unknown_error') return t(`errc.${code}`, params);
+  return message || (hasCode ? t(`errc.${code}`, params) : '');
+}

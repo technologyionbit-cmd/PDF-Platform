@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $user = requireUser($pdo);
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 
 $jobId = null;
@@ -58,9 +62,7 @@ try {
         throw new RuntimeException('Only PDF files are supported.');
     }
 
-    if (filesize($uploadedFile) > 25 * 1024 * 1024) {
-        throw new RuntimeException('The PDF must not exceed 25 MB.');
-    }
+    // Size limits: one per upload kind (MAX_UPLOAD_MB_*), enforced by fh_validate_uploads().
 
     $signature = file_get_contents($uploadedFile, false, null, 0, 5);
 
@@ -89,20 +91,11 @@ try {
 
     $outputName = 'grayscale_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.pdf';
     $outputPath = $uploadsDirectory . '/' . $outputName;
-    $command =
-        escapeshellarg($ghostscript) .
-        ' -sDEVICE=pdfwrite' .
-        ' -sColorConversionStrategy=Gray' .
-        ' -sProcessColorModel=DeviceGray' .
-        ' -dOverrideICC' .
-        ' -dNOPAUSE' .
-        ' -dBATCH' .
-        ' -dSAFER' .
-        ' -sOutputFile=' . escapeshellarg($outputPath) .
-        ' ' . escapeshellarg($temporaryInput) .
-        ' 2>&1';
-
-    exec($command, $commandOutput, $returnCode);
+    fh_ghostscript_run([
+        '-sDEVICE=pdfwrite', '-sColorConversionStrategy=Gray', '-sProcessColorModel=DeviceGray',
+        '-dOverrideICC', '-dNOPAUSE', '-dBATCH', '-sOutputFile=' . $outputPath, $temporaryInput,
+    ], 'The PDF could not be converted to grayscale.', ['outputs' => [$outputPath]]);
+    $returnCode = 0;
 
     if ($returnCode !== 0 || !file_exists($outputPath) || filesize($outputPath) === 0) {
         throw new RuntimeException('The PDF could not be converted to grayscale.');

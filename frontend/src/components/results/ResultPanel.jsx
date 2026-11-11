@@ -6,6 +6,7 @@ import { fetchDownload, saveBlob, secureDownload } from '../../services/download
 import { fileTypeLabel, formatFileSize, formatNumber } from '../../utils/format';
 import { useI18n } from '../../i18n';
 import { toolText } from '../../i18n/tools';
+import { useCapabilities } from '../../services/capabilities';
 
 /**
  * Result screen. The output is fetched once through the authenticated
@@ -14,7 +15,8 @@ import { toolText } from '../../i18n/tools';
  * fetched, Download falls back to a direct authenticated download.
  */
 export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSettings }) {
-  const { t, tm, lang } = useI18n();
+  const { t, tm, te, lang } = useI18n();
+  const retentionDays = Number(useCapabilities()?.storage?.output_retention_days) || 0;
   const [file, setFile] = useState(null); // { blob, filename, type, size }
   const [state, setState] = useState('loading'); // loading | ready | fallback
   const [downloadError, setDownloadError] = useState('');
@@ -42,7 +44,7 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
       await secureDownload(result.downloadUrl, 'download');
       setSaved(true);
     } catch (err) {
-      setDownloadError(tm(err.message) || t('result.downloadFailed'));
+      setDownloadError(te(err) || t('result.downloadFailed'));
     } finally {
       setBusy(false);
     }
@@ -84,6 +86,7 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
         </p>
       )}
       {saved && <p className="result-saved"><Icon name="check-circle" size={16} /> {t('result.saved')} <Link to="/dashboard/files">{t('nav.myFiles')}</Link>.</p>}
+      {retentionDays > 0 && <p className="result-retention" data-testid="result-retention"><Icon name="info" size={16} /> {t('result.retention', { count: retentionDays })}</p>}
       {downloadError && <Alert tone="error">{downloadError}</Alert>}
 
       <div className="result-actions">

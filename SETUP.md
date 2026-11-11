@@ -218,8 +218,23 @@ Production checklist:
 - Behind a reverse proxy: `TRUST_PROXY_HEADERS=true` (for client IPs in rate
   limiting and HTTPS detection).
 - Schedule housekeeping every 15–60 minutes:
-  `php backend/bin/cleanup.php` (stale temp files, expired sessions, codes and
-  rate-limit rows).
+  `php backend/bin/cleanup.php` (expired results, temp and partial files,
+  stuck jobs, expired sessions, codes and rate-limit rows; `--dry-run` reports
+  only). Requests also run it opportunistically at most every 10 minutes.
+- After upgrading to Task 4, run `php backend/bin/migrate.php` once (adds
+  `files.expires_at` and `processing_rejections`; existing files are kept).
+- Request timeouts (Task 4): long jobs run inside the upload request. Keep the
+  web server / proxy / FastCGI timeout above
+  `GHOSTSCRIPT_TIMEOUT_SECONDS + 15` (default 75 s) and above
+  `CONVERT_API_TIMEOUT_SECONDS + 15`:
+  nginx `fastcgi_read_timeout 90s;` · Apache `Timeout 90` / `ProxyTimeout 90` ·
+  IIS FastCGI `activityTimeout="90" requestTimeout="120"`. On IIS also set
+  `<httpErrors existingResponse="PassThrough" />` so JSON error bodies reach
+  the browser.
+- Limits, quota and retention are configuration only (`backend/.env`, see
+  `.env.example`): `PROCESS_JOBS_PER_HOUR`, `PROCESS_MAX_CONCURRENT_PER_USER`,
+  `PROCESS_JOBS_PER_IP_HOUR`, `USER_STORAGE_QUOTA_MB`, `FILE_RETENTION_DAYS`,
+  `TEMP_FILE_TTL_MINUTES`, `STALE_JOB_MINUTES`, `GHOSTSCRIPT_*`.
 
 ## 7. Upgrading an existing installation
 

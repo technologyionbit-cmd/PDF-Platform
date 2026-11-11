@@ -981,9 +981,12 @@ function fh_normalize_pdf(string $inPath): string
 
     $qpdf = fh_qpdf_path();
     if ($qpdf !== '') {
-        $cmd = escapeshellarg($qpdf) . ' --object-streams=disable --no-original-object-ids '
-            . escapeshellarg($inPath) . ' ' . escapeshellarg($out) . ' 2>&1';
-        exec($cmd, $output, $code);
+        try {
+            $run = fh_run_process([$qpdf, '--object-streams=disable', '--no-original-object-ids', $inPath, $out], fh_env_int('GHOSTSCRIPT_TIMEOUT_SECONDS', 60));
+            $code = $run['timed_out'] ? -1 : (int)$run['exit'];
+        } catch (Throwable $e) {
+            $code = -1;
+        }
         // qpdf exit code 3 = success with warnings (repaired file)
         if (($code === 0 || $code === 3) && is_file($out) && fh_pdf_fpdi_readable($out)) {
             return $out;
@@ -994,10 +997,16 @@ function fh_normalize_pdf(string $inPath): string
     if (fh_env_bool('PDF_GHOSTSCRIPT_NORMALIZE', false)) {
         $gs = fh_ghostscript_path();
         if ($gs !== '') {
-            $cmd = escapeshellarg($gs) . ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 '
-                . '-dPDFSETTINGS=/prepress -dDetectDuplicateImages=false -dAutoFilterColorImages=false -dColorImageFilter=/FlateEncode '
-                . '-sOutputFile=' . escapeshellarg($out) . ' ' . escapeshellarg($inPath) . ' 2>&1';
-            exec($cmd, $output, $code);
+            try {
+                fh_ghostscript_run(['-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4',
+                    '-dPDFSETTINGS=/prepress', '-dDetectDuplicateImages=false', '-dAutoFilterColorImages=false',
+                    '-dColorImageFilter=/FlateEncode', '-sOutputFile=' . $out, $inPath], 'normalise failed', ['outputs' => [$out]]);
+                $code = 0;
+            } catch (FhApiError $e) {
+                throw $e; // busy / timeout: report it, do not hide it as "damaged PDF"
+            } catch (Throwable $e) {
+                $code = 1;
+            }
             if ($code === 0 && is_file($out) && fh_pdf_fpdi_readable($out)) {
                 return $out;
             }

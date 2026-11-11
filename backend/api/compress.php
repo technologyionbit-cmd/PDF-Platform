@@ -28,6 +28,10 @@ if (!$user) {
     exit;
 }
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 $jobId = null;
 
@@ -80,19 +84,13 @@ try {
         throw new Exception("Ghostscript was not found.");
     }
 
-    $command =
-        '"' . $ghostscript . '"' .
-        ' -sDEVICE=pdfwrite' .
-        ' -dCompatibilityLevel=1.4' .
-        ' -dPDFSETTINGS=/ebook' .
-        ' -dSAFER' .
-        ' -dNOPAUSE' .
-        ' -dQUIET' .
-        ' -dBATCH' .
-        ' -sOutputFile="' . $outputFile . '"' .
-        ' "' . $inputFile . '"';
-
-    exec($command, $output, $returnCode);
+    // Shared runner (lib/process.php): -dSAFER, timeout, global concurrency limit,
+    // partial output removed on failure.
+    fh_ghostscript_run([
+        '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4', '-dPDFSETTINGS=/ebook',
+        '-dNOPAUSE', '-dQUIET', '-dBATCH', '-sOutputFile=' . $outputFile, $inputFile,
+    ], 'Ghostscript failed to compress the PDF.', ['outputs' => [$outputFile]]);
+    $returnCode = 0;
 
     if ($returnCode !== 0) {
         throw new Exception(

@@ -15,12 +15,13 @@ const UNAVAILABLE = /ghostscript|not configured|conversion service|not installed
  * reports that the dependency is missing – they are never silently hidden.
  */
 export default function ErrorPanel({ tool, error, onRetry, onBack }) {
-  const { t, tm, lang } = useI18n();
+  const { t, te, lang } = useI18n();
   const external = tool.engine === 'ghostscript' || tool.engine === 'convertapi';
-  const unavailable = external && (UNAVAILABLE.test(error.message || '') || error.status === 503);
+  const engineCode = error.code === 'engine_unavailable' || error.code === 'engine_not_configured';
+  const unavailable = external && (engineCode || (!error.code && (UNAVAILABLE.test(error.message || '') || error.status === 503)));
   const sessionExpired = error.status === 401;
   const name = toolText(t, tool);
-  const message = error.message ? tm(error.message) : t('error.generic');
+  const message = error.message || error.code ? te(error) : t('error.generic');
   const untranslated = lang !== 'en' && error.message && message === error.message;
   return (
     <div className="error-panel" role="alert">

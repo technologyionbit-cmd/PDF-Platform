@@ -163,6 +163,36 @@ an unverified provider e-mail.
 
   See `backend/resources/fonts/NOTICE.md`. `composer audit`: no advisories.
 
+## 6b. Task 4 Phase 1: processing safety and limits
+
+- **External programs** (`lib/process.php`): Ghostscript and qpdf run from an
+  argument array without a shell, with a hard wall-clock timeout after which
+  the process tree is killed, and partial outputs removed. Ghostscript always
+  gets `-dSAFER` and is limited to `GHOSTSCRIPT_MAX_CONCURRENT` processes per
+  server (file-lock slots; released automatically if PHP dies).
+- **PDF passwords** no longer appear in process command lines (this replaces
+  the 6a Linux caveat): they go to Ghostscript through a private `@argfile`
+  (0600, overwritten and deleted after use). `"` and `\` are refused.
+- **Abuse limits** (backend-enforced, configurable, see `lib/limits.php`): jobs
+  per user per hour (30), concurrent jobs per user (2, race-free via a MySQL
+  user lock), jobs per IP per hour (120), storage quota per user (1 GB).
+  Rejections return 429/507 with `error_code` and `Retry-After`, and are
+  recorded in `processing_rejections` (IP hashed, no file names, kept 30 days).
+- **Retention**: new outputs expire after 7 days unless the user keeps them;
+  expired files are hidden, refused by `download.php` and deleted by
+  `bin/cleanup.php`. Files that existed before Task 4 are kept (never silently
+  deleted). Temporary and orphaned partial files are removed after 24 hours.
+- **Unused endpoints**: `crop.php` and `upload_file.php` answer
+  410 `endpoint_disabled` (`DISABLED_ENDPOINTS`; nothing in the UI uses them).
+  The library files `api/auth_middleware.php` and `api/processing_helper.php`
+  answer 404 when requested directly.
+- **Capabilities** (`api/capabilities.php`, public) expose only booleans and
+  numbers: never paths, versions, hostnames or secrets (tested).
+- **ConvertAPI**: secret read via `fh_env()` only; total timeout
+  `CONVERT_API_TIMEOUT_SECONDS` (60); upstream error text is logged, not shown.
+- **Error codes**: every failure carries a stable `error_code`
+  (`docs/API_ERRORS.md`); messages stay path-free.
+
 ## 7. Dependency audit (2026-11-10)
 
 | Ecosystem | Result |

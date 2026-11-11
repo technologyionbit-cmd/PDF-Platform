@@ -14,17 +14,23 @@ function createProcessingJob($pdo, $userId, $toolSlug, $operationType) {
         throw new Exception("Tool not found or inactive.");
     }
 
-    $stmt = $pdo->prepare("
-        INSERT INTO processing_jobs (user_id, tool_id, status, operation_type, started_at)
-        VALUES (:user_id, :tool_id, 'processing', :operation_type, NOW())
-    ");
-    $stmt->execute([
-        'user_id' => $userId,
-        'tool_id' => $toolId,
-        'operation_type' => $operationType
-    ]);
-
-    $jobId = $pdo->lastInsertId();
+    // Rate limits, concurrency and storage quota (lib/limits.php). Rejections exit with
+    // a 429/507 error code before any job row exists.
+    $lock = fh_processing_guard($pdo, (int)$userId, (string)$toolSlug);
+    try {
+        $stmt = $pdo->prepare("
+            INSERT INTO processing_jobs (user_id, tool_id, status, operation_type, started_at)
+            VALUES (:user_id, :tool_id, 'processing', :operation_type, NOW())
+        ");
+        $stmt->execute([
+            'user_id' => $userId,
+            'tool_id' => $toolId,
+            'operation_type' => $operationType
+        ]);
+        $jobId = $pdo->lastInsertId();
+    } finally {
+        fh_release_user_lock($pdo, $lock);
+    }
     fh_track_open_job($pdo, (int)$jobId);
     return $jobId;
 }
@@ -42,11 +48,21 @@ function fh_track_open_job(PDO $pdo, int $jobId): void
     }
     $registered = true;
     register_shutdown_function(static function () use ($pdo) {
+        // The response is still in the output buffer here (shutdown functions run before
+        // buffers are flushed): an early validation exit records its real reason.
+        $reason = null;
+        $buffer = ob_get_level() > 0 ? (string)ob_get_contents() : '';
+        if ($buffer !== '' && $buffer[0] === '{') {
+            $data = json_decode($buffer, true);
+            if (is_array($data) && ($data['success'] ?? null) === false && is_string($data['message'] ?? null) && trim($data['message']) !== '') {
+                $reason = trim($data['message']);
+            }
+        }
         foreach (array_keys($GLOBALS['fh_open_jobs'] ?? []) as $openJobId) {
             try {
                 $error = error_get_last();
                 $fatal = $error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true);
-                updateJobStatus($pdo, $openJobId, 'failed', $fatal ? 'The server stopped while processing the file.' : 'Processing did not complete.');
+                updateJobStatus($pdo, $openJobId, 'failed', $fatal ? 'The server stopped while processing the file.' : ($reason ?? 'Processing did not complete.'));
             } catch (Throwable $e) {
                 error_log('[fileaholic] could not close job ' . $openJobId . ': ' . $e->getMessage());
             }
@@ -168,18 +184,28 @@ function registerProcessedFile($pdo, $userId, $originalName, $storedName, $fileP
         $originalName = fh_sanitize_filename((string)$originalName, (string)$storedName);
         // Never persist absolute server paths; downloads resolve files by stored_name.
         $filePath = 'files/' . basename((string)$storedName);
-        $stmt = $pdo->prepare("
-            INSERT INTO files (user_id, original_name, stored_name, file_path, mime_type, file_size)
-            VALUES (:user_id, :original_name, :stored_name, :file_path, :mime_type, :file_size)
-        ");
-        $stmt->execute([
+        $params = [
             'user_id' => $userId,
             'original_name' => $originalName,
             'stored_name' => $storedName,
             'file_path' => $filePath,
             'mime_type' => $mimeType,
             'file_size' => $fileSize
-        ]);
+        ];
+        if (fh_schema_has($pdo, 'files', 'expires_at')) {
+            // New outputs expire after FILE_RETENTION_DAYS unless the user keeps them (My Files).
+            $stmt = $pdo->prepare("
+                INSERT INTO files (user_id, original_name, stored_name, file_path, mime_type, file_size, expires_at)
+                VALUES (:user_id, :original_name, :stored_name, :file_path, :mime_type, :file_size, :expires_at)
+            ");
+            $params['expires_at'] = fh_new_file_expiry();
+        } else {
+            $stmt = $pdo->prepare("
+                INSERT INTO files (user_id, original_name, stored_name, file_path, mime_type, file_size)
+                VALUES (:user_id, :original_name, :stored_name, :file_path, :mime_type, :file_size)
+            ");
+        }
+        $stmt->execute($params);
         return $pdo->lastInsertId();
     } catch (Exception $e) {
         error_log("Failed to register processed file: " . $e->getMessage());

@@ -70,9 +70,7 @@ try {
         throw new RuntimeException('Only PDF files are supported.');
     }
 
-    if (filesize($uploadedFile) > 25 * 1024 * 1024) {
-        throw new RuntimeException('The PDF must not exceed 25 MB.');
-    }
+    // Size limits: one per upload kind (MAX_UPLOAD_MB_*), enforced by fh_validate_uploads().
 
     $signature = file_get_contents($uploadedFile, false, null, 0, 5);
 

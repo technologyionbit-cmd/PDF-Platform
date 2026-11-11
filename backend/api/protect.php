@@ -28,6 +28,10 @@ if (!$user) {
     exit;
 }
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 
 $jobId = null;
@@ -90,19 +94,16 @@ try {
 
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
-    $command =
-        escapeshellarg($ghostscript) .
-        ' -sDEVICE=pdfwrite' .
-        ' -dCompatibilityLevel=1.4' .
-        ' -dNOPAUSE' .
-        ' -dBATCH' .
-        ' -dSAFER' .
-        ' -sOwnerPassword=' . escapeshellarg($password) .
-        ' -sUserPassword=' . escapeshellarg($password) .
-        ' -sOutputFile=' . escapeshellarg($outputPath) .
-        ' ' . escapeshellarg($temporaryFile);
-
-    exec($command, $commandOutput, $returnCode);
+    // The password goes through a private argument file, never the command line
+    // (other local users can read process command lines).
+    fh_ghostscript_run([
+        '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4', '-dNOPAUSE', '-dBATCH',
+        '-sOutputFile=' . $outputPath, $temporaryFile,
+    ], 'Ghostscript failed to protect the PDF.', [
+        'secret_args' => ['-sOwnerPassword=' . $password, '-sUserPassword=' . $password],
+        'outputs' => [$outputPath],
+    ]);
+    $returnCode = 0;
 
     if ($returnCode !== 0 || !file_exists($outputPath)) {
         throw new RuntimeException('Ghostscript failed to protect the PDF.');

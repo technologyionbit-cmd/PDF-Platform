@@ -27,10 +27,10 @@ const SECTIONS = {
 const isActive = (u) => Number(u.is_active ?? 1) === 1;
 
 function ErrorBox({ error, onRetry }) {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   return (
     <Alert tone="error" title={error.status === 403 ? t('admin.denied') : t('dash.loadError')} action={onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>{t('error.retry')}</button>}>
-      {error.status === 403 ? t('admin.deniedText') : tm(error.message)}
+      {error.status === 403 ? t('admin.deniedText') : te(error)}
     </Alert>
   );
 }
@@ -77,7 +77,7 @@ function Overview() {
 
 // ------------------------------------------------------------------ User details modal
 function UserDetails({ userId, currentUserId, onClose, onChanged }) {
-  const { t, tm } = useI18n();
+  const { t, tm, te } = useI18n();
   const [details, setDetails] = useState(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -90,7 +90,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
     try {
       setDetails(await getJson('admin_user_details.php', { user_id: userId }));
     } catch (err) {
-      setError(tm(err.message) || t('admin.details.loadFailed'));
+      setError(te(err) || t('admin.details.loadFailed'));
     }
   };
   // Fetch on open / when the user changes; state is set after the response.
@@ -114,7 +114,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
       await load();
       onChanged();
     } catch (err) {
-      setError(tm(err.message) || t('admin.details.updateFailed'));
+      setError(te(err) || t('admin.details.updateFailed'));
     } finally {
       setSaving(false);
     }
@@ -201,7 +201,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
 
 // ------------------------------------------------------------------ Users
 function Users({ currentUser }) {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [input, setInput] = useState('');
@@ -228,7 +228,7 @@ function Users({ currentUser }) {
       }
       users.reload();
     } catch (err) {
-      setMessage({ tone: 'error', text: err.status === 403 ? t('admin.noPermission') : tm(err.message) });
+      setMessage({ tone: 'error', text: err.status === 403 ? t('admin.noPermission') : te(err) });
     } finally {
       setBusy(null);
       setConfirm(null);
@@ -380,7 +380,7 @@ function AuditLogs() {
 
 // ------------------------------------------------------------------ Notifications
 function AdminNotifications() {
-  const { t, tm } = useI18n();
+  const { t, tm, te } = useI18n();
   const [page, setPage] = useState(1);
   const [type, setType] = useState('');
   const [userId, setUserId] = useState('');
@@ -408,7 +408,7 @@ function AdminNotifications() {
       setForm({ user_id: '', title: '', message: '', type: 'info' });
       notes.reload();
     } catch (err) {
-      setSendError(err.status === 404 ? t('admin.notif.userNotFound') : tm(err.message) || t('admin.notif.sendFailed'));
+      setSendError(err.status === 404 ? t('admin.notif.userNotFound') : te(err) || t('admin.notif.sendFailed'));
     } finally {
       setSending(false);
     }

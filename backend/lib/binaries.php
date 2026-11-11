@@ -93,6 +93,11 @@ function fh_pdf_password_error(string $password, bool $isNewPassword): ?string
     if (DIRECTORY_SEPARATOR === '\\' && preg_match('/["%!]/', $password)) {
         return 'Passwords containing ", % or ! are not supported on this server.';
     }
+    // Passwords reach Ghostscript through a private argument file (lib/process.php),
+    // where quotes and backslashes have no portable escaping.
+    if (preg_match('/["\\\\]/', $password)) {
+        return 'Passwords containing " or \\ are not supported on this server.';
+    }
     if ($isNewPassword && !preg_match('/^[\x20-\x7E]+$/', $password)) {
         return 'Please use letters, digits, spaces and common symbols (ASCII) for the password.';
     }
@@ -115,4 +120,22 @@ function fh_convertapi_url(string $path): string
         $base = $default;
     }
     return $base . '/' . ltrim($path, '/');
+}
+
+/** ConvertAPI secret from configuration ('' when not set). Never log or return it. */
+function fh_convertapi_secret(): string
+{
+    return trim((string)fh_env('CONVERT_API_SECRET', ''));
+}
+
+/** Whether the ConvertAPI tools can run (secret configured and cURL available). */
+function fh_convertapi_configured(): bool
+{
+    return fh_convertapi_secret() !== '' && function_exists('curl_init');
+}
+
+/** Total time limit for one ConvertAPI request (CONVERT_API_TIMEOUT_SECONDS, default 60). */
+function fh_convertapi_timeout(): int
+{
+    return max(5, fh_env_int('CONVERT_API_TIMEOUT_SECONDS', 60));
 }

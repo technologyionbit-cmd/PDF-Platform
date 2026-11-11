@@ -1,0 +1,126 @@
+# API Error Codes (Task 4)
+
+Every failed JSON response from `backend/api/*.php` has this shape:
+
+```json
+{ "success": false, "message": "The file exceeds the 50 MB limit.", "error_code": "upload_too_large", "error_params": { "mb": 50 } }
+```
+
+- `message`: English text, unchanged from earlier versions (backward compatible).
+- `error_code`: stable identifier. **Never renamed or removed**; new codes may be added.
+- `error_params`: optional values used in the text (numbers or short strings).
+
+The frontend translates by code (`errc.<code>` keys in `frontend/src/i18n/locales/*.js`).
+English pages show the server's own `message` (most specific); other languages
+use an exact catalogued translation of the message when one exists, otherwise
+the translation of the code. Codes and parameters are checked against all four
+locales by the `phase1` test suite.
+
+New code paths call `fh_api_error($code, $params)` or throw
+`new FhApiError($code, $params)`. Older endpoints keep their English messages;
+`fh_api_output_filter()` (installed by `fh_send_api_headers()`) derives the
+code from the message through `FH_ERROR_PATTERNS` in `backend/lib/errors.php`.
+Every known backend failure message maps to a specific code (tested).
+
+The HTTP status is the endpoint's own for legacy paths; the column below is the
+status used by code paths that raise the error explicitly.
+
+## Request / generic
+
+| Code | HTTP | English text |
+|---|---|---|
+| `method_not_allowed` | 405 | This request method is not allowed. |
+| `origin_not_allowed` | 403 | Request origin is not allowed. |
+| `invalid_request` | 400 | The request is invalid. |
+| `endpoint_disabled` | 410 | This feature is no longer available. |
+| `not_found` | 404 | File not found or permission denied. |
+| `server_error` | 500 | An error occurred. Please try again later. |
+| `server_misconfigured` | 500 | The server is not configured correctly for this feature. |
+| `storage_failed` | 500 | The file could not be stored on the server. |
+| `processing_failed` | 500 | The file could not be processed. |
+| `unknown_error` | 500 | The request could not be processed. |
+
+## Authentication / account
+
+| Code | HTTP | English text |
+|---|---|---|
+| `auth_required` | 401 | Unauthorized: Invalid or expired session. |
+| `admin_required` | 403 | Forbidden: Admin access required. |
+| `invalid_credentials` | 401 | Invalid email or password. |
+| `email_not_verified` | 403 | Please verify your email address before logging in. |
+| `account_disabled` | 403 | Your account has been disabled. |
+| `fields_required` | 400 | Please fill in all required fields. |
+| `email_taken` | 409 | Email is already registered. |
+| `email_invalid` | 400 | Invalid email address. |
+| `password_policy` | 400 | Password must be between 8 and 72 characters. |
+| `name_invalid` | 400 | Name is required. |
+| `passwords_mismatch` | 400 | Passwords do not match. |
+| `code_invalid` | 400 | Invalid verification code. {attempts} attempt(s) left. |
+| `code_invalid_or_expired` | 400 | Invalid or expired verification code. |
+| `code_attempts_exceeded` | 429 | Too many incorrect attempts. Please request a new code. |
+| `already_verified` | 400 | This email address is already verified. You can log in. |
+| `resend_cooldown` | 429 | Please wait {seconds} seconds before requesting a new code. |
+| `mail_failed` | 503 | The verification email could not be sent right now. Please try again later. |
+| `google_not_configured` | 503 | Google sign-in is not configured on this server. |
+| `google_failed` | 401 | Google sign-in could not be verified. Please try again. |
+| `google_account_conflict` | 409 | This email is linked to a different Google account. |
+| `self_action_forbidden` | 400 | You cannot change your own account this way. |
+| `target_user_disabled` | 400 | Cannot send notification to a disabled user. |
+
+## Rate limiting / quotas
+
+| Code | HTTP | English text |
+|---|---|---|
+| `rate_limited` | 429 | Too many attempts. Please try again later. |
+| `job_limit_hourly` | 429 | You have reached the limit of {limit} processing jobs per hour. Please try again in {minutes} minute(s). |
+| `job_limit_concurrent` | 429 | You already have {limit} file(s) processing. Please wait for them to finish. |
+| `ip_rate_limited` | 429 | Too many processing requests from your network. Please try again in {minutes} minute(s). |
+| `quota_exceeded` | 507 | Your storage is full ({used_mb} MB of {quota_mb} MB used). Delete files in My Files to free up space. |
+| `server_busy` | 503 | The server is busy processing other files. Please try again in a moment. |
+| `processing_timeout` | 504 | Processing took too long and was stopped (limit {seconds} seconds). Try a smaller file. |
+
+## Uploads
+
+| Code | HTTP | English text |
+|---|---|---|
+| `upload_missing` | 400 | No file was uploaded. |
+| `upload_count` | 400 | Please select the required number of files for this tool. |
+| `upload_too_large` | 413 | The file exceeds the {mb} MB limit. |
+| `upload_too_large_server` | 413 | The upload is larger than the server allows. |
+| `upload_partial` | 400 | The file was only partially uploaded. Please try again. |
+| `upload_failed` | 400 | The file could not be uploaded. |
+| `file_empty` | 400 | The uploaded file is empty. |
+| `too_many_files` | 400 | Too many files (maximum {max}). |
+| `file_type_unsupported` | 400 | Unsupported file type. |
+| `pdf_invalid` | 400 | The file is not a valid PDF document. |
+| `pdf_damaged` | 400 | The PDF appears to be damaged and cannot be processed. |
+| `pdf_no_pages` | 400 | The PDF does not contain any pages. |
+| `pdf_encrypted` | 400 | This PDF is password-protected. Please unlock it first. |
+| `pdf_page_limit` | 400 | The PDF must not contain more than {max} pages. |
+| `image_invalid` | 400 | The file is not a valid image. |
+| `image_too_large` | 400 | The image dimensions are too large. |
+| `office_invalid` | 400 | The document is not a valid Office file. |
+
+## Tool options / validation
+
+| Code | HTTP | English text |
+|---|---|---|
+| `page_selection_invalid` | 400 | The page selection is not valid for this PDF. |
+| `page_not_found` | 400 | Page {page} does not exist. |
+| `option_invalid` | 400 | One of the settings is not valid. |
+| `search_term_invalid` | 400 | Please enter a valid word or phrase to search for. |
+| `password_required` | 400 | Please enter a password. |
+| `password_invalid` | 400 | This password cannot be used. |
+| `password_wrong` | 400 | Unable to unlock the PDF with the supplied password. |
+| `all_pages_blank` | 400 | Every page was detected as blank. No empty PDF was created. |
+| `no_blank_pages` | 400 | No visually blank pages were found. No replacement PDF was created. |
+| `no_matches` | 400 | No matches were found in the extracted PDF text. |
+
+## External engines (Ghostscript, ConvertAPI)
+
+| Code | HTTP | English text |
+|---|---|---|
+| `engine_unavailable` | 503 | Ghostscript was not found. |
+| `engine_not_configured` | 503 | Conversion service is not configured. |
+| `engine_unreachable` | 502 | Unable to contact the conversion service. |
+| `engine_failed` | 502 | The processing engine could not convert this file. |

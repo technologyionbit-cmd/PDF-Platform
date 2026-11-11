@@ -114,6 +114,9 @@ $columns = [
         'mime_type' => 'VARCHAR(150) NULL',
         'file_size' => 'BIGINT UNSIGNED NOT NULL DEFAULT 0',
         'created_at' => 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP',
+        // Task 4: NULL for every existing file, so files saved before retention existed
+        // are kept until the user deletes them (never silently expired).
+        'expires_at' => 'DATETIME NULL',
     ],
     'processing_jobs' => [
         'operation_type' => 'VARCHAR(255) NULL',
@@ -148,6 +151,7 @@ $indexes = [
     ['user_sessions', 'idx_user_sessions_expires', '(expires_at)'],
     ['files', 'idx_files_user_created', '(user_id, created_at)'],
     ['processing_jobs', 'idx_jobs_user_created', '(user_id, created_at)'],
+    ['files', 'idx_files_expires', '(expires_at)'],
 ];
 foreach ($indexes as [$table, $name, $cols]) {
     if (table_exists($pdo, $table) && !index_exists($pdo, $table, $name)) {
@@ -169,6 +173,7 @@ if (!$dryRun || table_exists($pdo, 'tools')) {
 
 if (!$dryRun && table_exists($pdo, 'schema_migrations')) {
     $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_10_task_0_5']);
+    $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_11_task_4_phase_1']);
 }
 
 out($changes === 0 ? 'Schema is up to date.' : ($dryRun ? "{$changes} change(s) pending." : "{$changes} change(s) applied."));

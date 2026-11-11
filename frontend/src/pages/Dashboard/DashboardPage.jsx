@@ -38,12 +38,12 @@ function ToolBadge({ slug, name }) {
 }
 
 function LoadState({ loading, error, onRetry, children }) {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   if (loading) return <PageLoader />;
   if (error) {
     return (
       <Alert tone="error" title={t('dash.loadError')} action={onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>{t('error.retry')}</button>}>
-        {tm(error.message)}
+        {te(error)}
       </Alert>
     );
   }
@@ -147,7 +147,7 @@ function Overview({ user, files, history, notifications }) {
 
 // ------------------------------------------------------------------ Files
 function Files({ files }) {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('all');
   const [sort, setSort] = useState('newest');
@@ -155,7 +155,17 @@ function Files({ files }) {
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState(null);
   const [downloading, setDownloading] = useState(null);
+  const [keeping, setKeeping] = useState(null);
   const list = useMemo(() => files.data?.files || [], [files.data]);
+  // Retention (Task 4): results expire after N days unless kept; kept files stay until deleted.
+  const storage = files.data?.storage || null;
+  const retentionDays = Number(storage?.output_retention_days) || 0;
+  const canKeep = Boolean(storage?.expiry_supported) && retentionDays > 0;
+  const quota = Number(storage?.quota_bytes) || 0;
+  const used = Number(storage?.used_bytes) || 0;
+  const usedPct = quota ? Math.min(100, Math.round((used / quota) * 100)) : 0;
+  const [now] = useState(() => Date.now());
+  const expiringSoon = useMemo(() => list.filter((f) => !f.kept && f.expires_at && (parseServerDate(f.expires_at) || 0) - now < 86400000).length, [list, now]);
   const types = useMemo(() => [...new Set(list.map((f) => fileTypeLabel(f.mime_type, f.original_name)))].sort(), [list]);
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
@@ -177,7 +187,7 @@ function Files({ files }) {
       setConfirm(null);
       files.reload();
     } catch (err) {
-      setMessage({ tone: 'error', text: tm(err.message) || t('dash.files.deleteFailed') });
+      setMessage({ tone: 'error', text: te(err) || t('dash.files.deleteFailed') });
       setConfirm(null);
     } finally {
       setDeleting(false);
@@ -189,9 +199,25 @@ function Files({ files }) {
     try {
       await secureDownload(f.download_url, f.original_name);
     } catch (err) {
-      setMessage({ tone: 'error', text: t('dash.files.downloadFailed', { error: tm(err.message) }) });
+      setMessage({ tone: 'error', text: t('dash.files.downloadFailed', { error: te(err) }) });
     } finally {
       setDownloading(null);
+    }
+  };
+  const toggleKeep = async (f) => {
+    setKeeping(f.id);
+    setMessage(null);
+    try {
+      const data = await postJson('file_keep.php', { file_id: f.id, keep: !f.kept });
+      setMessage({
+        tone: 'success',
+        text: data.file?.kept ? t('dash.files.keptMsg', { name: f.original_name }) : t('dash.files.unkeptMsg', { name: f.original_name, date: formatDateTime(data.file?.expires_at) }),
+      });
+      files.reload();
+    } catch (err) {
+      setMessage({ tone: 'error', text: te(err) || t('dash.files.keepFailed') });
+    } finally {
+      setKeeping(null);
     }
   };
 
@@ -200,6 +226,24 @@ function Files({ files }) {
   return (
     <>
       <PageHeader title={t('dash.files.title')} description={t('dash.files.sub')} />
+      {storage && (quota > 0 || canKeep) && (
+        <section className="storage-panel card" aria-label={t('dash.files.storageLabel')} data-testid="storage-panel">
+          {quota > 0 && (
+            <div className="storage-meter">
+              <div className="storage-meter-head">
+                <span className="storage-meter-label">{t('dash.files.storageLabel')}</span>
+                <span className="storage-meter-value"><bdi>{t('dash.files.storage', { used: formatFileSize(used), quota: formatFileSize(quota) })}</bdi></span>
+              </div>
+              <div className={`storage-bar ${usedPct >= 90 ? 'is-full' : ''}`} role="progressbar" aria-label={t('dash.files.storageLabel')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPct}>
+                <span style={{ inlineSize: `${usedPct}%` }} />
+              </div>
+            </div>
+          )}
+          {canKeep && <p className="storage-retention" data-testid="retention-note"><Icon name="info" size={16} /> {t('dash.files.retention', { count: retentionDays })}</p>}
+        </section>
+      )}
+      {quota > 0 && usedPct >= 90 && <Alert tone="warning">{t('dash.files.quotaNear')}</Alert>}
+      {canKeep && expiringSoon > 0 && <Alert tone="warning">{t('dash.files.expiringSoon', { count: expiringSoon })}</Alert>}
       {message && <Alert tone={message.tone} onClose={() => setMessage(null)}>{message.text}</Alert>}
       <LoadState loading={files.loading && !files.data} error={!files.data && files.error} onRetry={files.reload}>
         {list.length === 0 ? (
@@ -236,15 +280,25 @@ function Files({ files }) {
               <EmptyState art="search" title={t('dash.files.noMatch')}>{t('dash.files.noMatchText')}</EmptyState>
             ) : (
               <div className="table-wrap">
-                <table className="data-table responsive-table">
-                  <thead><tr><th scope="col">{t('dash.col.name')}</th><th scope="col">{t('dash.col.type')}</th><th scope="col">{t('dash.col.size')}</th><th scope="col">{t('dash.col.created')}</th><th scope="col"><span className="visually-hidden">{t('dash.col.actions')}</span></th></tr></thead>
+                <table className="data-table responsive-table files-table">
+                  <thead><tr><th scope="col">{t('dash.col.name')}</th><th scope="col" className="col-type">{t('dash.col.type')}</th><th scope="col">{t('dash.col.size')}</th><th scope="col">{t('dash.col.created')}</th>{canKeep && <th scope="col">{t('dash.col.expires')}</th>}<th scope="col"><span className="visually-hidden">{t('dash.col.actions')}</span></th></tr></thead>
                   <tbody>
                     {shown.map((f) => (
                       <tr key={f.id}>
                         <td data-label={t('dash.col.name')}><span className="cell-file"><span className="file-chip">{fileTypeLabel(f.mime_type, f.original_name)}</span><span className="truncate" dir="auto" title={f.original_name}>{f.original_name}</span></span></td>
-                        <td data-label={t('dash.col.type')}>{fileTypeLabel(f.mime_type, f.original_name)}</td>
+                        <td data-label={t('dash.col.type')} className="col-type">{fileTypeLabel(f.mime_type, f.original_name)}</td>
                         <td data-label={t('dash.col.size')}>{formatFileSize(f.file_size)}</td>
                         <td data-label={t('dash.col.created')}>{formatDateTime(f.created_at)}</td>
+                        {canKeep && (
+                          <td data-label={t('dash.col.expires')}>
+                            <span className="cell-expiry">
+                              <span data-testid="file-expiry">{f.kept ? t('dash.files.keptForever') : formatDateTime(f.expires_at)}</span>
+                              <button type="button" className="btn btn-ghost btn-sm keep-toggle" onClick={() => toggleKeep(f)} disabled={keeping === f.id} aria-pressed={Boolean(f.kept)} aria-label={f.kept ? t('dash.files.unkeepLabel', { name: f.original_name }) : t('dash.files.keepLabel', { name: f.original_name })} data-testid="keep-toggle">
+                                {keeping === f.id ? <Spinner size={13} /> : <Icon name={f.kept ? 'check-circle' : 'shield'} size={14} />} {f.kept ? t('dash.files.unkeep') : t('dash.files.keep')}
+                              </button>
+                            </span>
+                          </td>
+                        )}
                         <td className="cell-actions">
                           {f.download_url && (
                             <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(f)} disabled={downloading === f.id}>

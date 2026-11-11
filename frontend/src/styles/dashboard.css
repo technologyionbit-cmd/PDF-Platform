@@ -139,3 +139,25 @@ a.stat-card:hover { border-color: var(--fh-color-primary-border); transform: tra
 .admin-link small { color: var(--fh-color-text-secondary); font-size: var(--fh-text-xs); }
 .admin-link:hover { border-color: var(--fh-color-primary-border); color: var(--fh-color-text); }
 @media (max-width: 900px) { .admin-links { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- My Files: storage & retention (Task 4) */
+.storage-panel { display: grid; gap: 12px; padding: 16px 20px; margin-bottom: 16px; }
+.storage-meter { display: grid; gap: 8px; }
+.storage-meter-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: var(--fh-text-small); }
+.storage-meter-label { font-weight: var(--fh-weight-semibold); color: var(--fh-color-text); }
+.storage-meter-value { color: var(--fh-color-text-secondary); }
+.storage-bar { position: relative; height: 8px; border-radius: 999px; background: var(--fh-color-surface-sunken); overflow: hidden; }
+.storage-bar > span { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: inherit; background: var(--fh-color-primary); transition: inline-size 0.3s ease; }
+.storage-bar.is-full > span { background: var(--fh-color-warning); }
+.storage-retention { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); line-height: 1.5; }
+.storage-retention .icon { flex-shrink: 0; margin-top: 2px; color: var(--fh-color-primary); }
+.cell-expiry { display: grid; justify-items: start; gap: 4px; }
+.keep-toggle { --btn-h: 30px; padding: 0 8px; margin-inline-start: -8px; font-size: 0.75rem; gap: 4px; white-space: nowrap; }
+/* My Files at medium widths (721–1279px): the type is already shown as a chip next to the name. */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .files-table .col-type { display: none; }
+  .files-table .cell-file .truncate { max-width: 16rem; }
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  .files-table .cell-file .truncate { max-width: 10rem; }
+}

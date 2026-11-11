@@ -52,7 +52,7 @@ function fh_rate_retry_after(PDO $pdo, string $bucket, string $key, int $windowS
 function fh_rate_limited_exit(int $retryAfter, string $message = 'Too many attempts. Please try again later.'): void
 {
     header('Retry-After: ' . $retryAfter);
-    fh_json_exit(false, $message, ['retry_after' => $retryAfter], 429);
+    fh_json_exit(false, $message, ['retry_after' => $retryAfter, 'error_code' => 'rate_limited', 'error_params' => ['retry_after' => $retryAfter]], 429);
 }
 
 /**

@@ -58,7 +58,7 @@ function fh_validate_uploaded_file(array $file, string $kind): array
     }
     $maxMb = max(1, fh_env_int($rule['max_env'], $rule['max_default']));
     if ($size > $maxMb * 1024 * 1024) {
-        throw new FhUserError("The file exceeds the {$maxMb} MB limit.");
+        throw new FhApiError('upload_too_large', ['mb' => $maxMb]);
     }
 
     $mime = fh_sniff_mime($tmp);
@@ -198,7 +198,7 @@ function fh_validate_uploads(array $rules): void
 {
     if (empty($_FILES) && strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST'
         && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0 && empty($_POST)) {
-        fh_json_exit(false, 'The upload is larger than the server allows.', null, 413);
+        fh_api_error('upload_too_large_server');
     }
     $maxFiles = fh_env_int('MAX_FILES_PER_REQUEST', 20);
     try {
@@ -210,7 +210,7 @@ function fh_validate_uploads(array $rules): void
             if (is_array($entry['name'])) {
                 $count = count($entry['name']);
                 if ($count > $maxFiles) {
-                    throw new FhUserError("Too many files (maximum {$maxFiles}).");
+                    throw new FhApiError('too_many_files', ['max' => $maxFiles]);
                 }
                 for ($i = 0; $i < $count; $i++) {
                     if ((int)$entry['error'][$i] === UPLOAD_ERR_NO_FILE) {
@@ -230,6 +230,8 @@ function fh_validate_uploads(array $rules): void
                 fh_validate_uploaded_file($entry, $kind);
             }
         }
+    } catch (FhApiError $e) {
+        fh_api_error($e->errorCode, $e->params, $e->status, $e->getMessage());
     } catch (FhUserError $e) {
         fh_json_exit(false, $e->getMessage(), null, 400);
     }

@@ -22,7 +22,8 @@ if (!fh_is_safe_stored_name($fileParam)) {
     respondJson(false, "Invalid file request.", null, 400);
 }
 
-$stmt = $pdo->prepare("SELECT id, stored_name, original_name, mime_type FROM files WHERE stored_name = :filename AND user_id = :user_id");
+$expiry = fh_schema_has($pdo, 'files', 'expires_at') ? ' AND (expires_at IS NULL OR expires_at > NOW())' : '';
+$stmt = $pdo->prepare("SELECT id, stored_name, original_name, mime_type FROM files WHERE stored_name = :filename AND user_id = :user_id" . $expiry);
 $stmt->execute([':filename' => $fileParam, ':user_id' => $user['id']]);
 $fileRecord = $stmt->fetch(PDO::FETCH_ASSOC);
 

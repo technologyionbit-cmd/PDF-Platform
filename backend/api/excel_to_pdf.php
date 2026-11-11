@@ -67,9 +67,13 @@ if (!$user) {
     exit;
 }
 fh_validate_uploads(['file' => 'excel']);
+// Refuse before a job is created when ConvertAPI is not configured (no failed job, no notification).
+if (!fh_convertapi_configured()) {
+    fh_api_error('engine_not_configured', ['engine' => 'convertapi']);
+}
 
 
-$convertApiSecret = getenv('CONVERT_API_SECRET');
+$convertApiSecret = fh_convertapi_secret();
 
 if (empty(trim((string)$convertApiSecret))) {
     http_response_code(503);
@@ -146,7 +150,7 @@ curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . trim($convertAp
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
 curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
-curl_setopt($ch, CURLOPT_TIMEOUT, 180);
+curl_setopt($ch, CURLOPT_TIMEOUT, fh_convertapi_timeout());
 
 $response = curl_exec($ch);
 
@@ -168,12 +172,14 @@ unset($ch);
 $data = json_decode($response, true);
 
 if ($httpcode !== 200 || !isset($data['Files'][0]['FileData'])) {
-    $errorMsg = isset($data['Message']) ? $data['Message'] : 'API conversion failed.';
-    updateJobStatus($pdo, $jobId, 'failed', "ConvertAPI Error: " . $errorMsg);
+    // The service's own text is logged, never shown: it is untranslatable and may describe the account.
+    error_log('[fileaholic] ConvertAPI excel_to_pdf HTTP ' . $httpcode . ': ' . substr(fh_strip_paths((string)($data['Message'] ?? 'no message')), 0, 200));
+    $errorMsg = 'The Excel file could not be converted to PDF.';
+    updateJobStatus($pdo, $jobId, 'failed', $errorMsg);
     http_response_code(502);
     echo json_encode([
         "success" => false,
-        "message" => "ConvertAPI Error: " . $errorMsg
+        "message" => $errorMsg
     ]);
     exit;
 }

@@ -16,7 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import en from './locales/en';
 import { setFormatLocale } from '../utils/format';
-import { translateMessage } from './messages';
+import { translateError, translateMessage } from './messages';
 
 export const LANGUAGES = [
   { code: 'en', label: 'English', short: 'EN', dir: 'ltr', intl: 'en' },
@@ -140,7 +140,9 @@ export function I18nProvider({ children }) {
     const info = languageInfo(activeLang);
     // tm(): translate an English message from the server / registry (see messages.js).
     const tm = (message) => translateMessage(message, { lang: activeLang, dict: d, t });
-    return { lang: activeLang, requested: lang, dir: info.dir, intl: info.intl, t, tm, setLanguage, loading };
+    // te(): text for an API error, using its stable error_code when the message is not catalogued.
+    const te = (err) => translateError(err, { lang: activeLang, dict: d, t });
+    return { lang: activeLang, requested: lang, dir: info.dir, intl: info.intl, t, tm, te, setLanguage, loading };
   }, [activeLang, activeDict, lang, setLanguage, loading]);
 
   // Keep the format helpers in step with the rendered language.

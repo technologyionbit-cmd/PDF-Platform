@@ -28,6 +28,10 @@ if (!$user) {
     exit;
 }
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 
 $jobId = null;
@@ -83,16 +87,10 @@ try {
 
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
-    $command =
-        escapeshellarg($ghostscript) .
-        ' -sDEVICE=txtwrite' .
-        ' -dNOPAUSE' .
-        ' -dBATCH' .
-        ' -dSAFER' .
-        ' -sOutputFile=' . escapeshellarg($outputPath) .
-        ' ' . escapeshellarg($temporaryFile);
-
-    exec($command, $commandOutput, $returnCode);
+    fh_ghostscript_run([
+        '-sDEVICE=txtwrite', '-dNOPAUSE', '-dBATCH', '-sOutputFile=' . $outputPath, $temporaryFile,
+    ], 'Ghostscript failed to extract text from the PDF.', ['outputs' => [$outputPath]]);
+    $returnCode = 0;
 
     if ($returnCode !== 0 || !file_exists($outputPath)) {
         throw new RuntimeException('Ghostscript failed to extract text from the PDF.');

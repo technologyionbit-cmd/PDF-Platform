@@ -24,6 +24,10 @@ if (!$user) {
     exit;
 }
 fh_validate_uploads(['file' => 'word']);
+// Refuse before a job is created when ConvertAPI is not configured (no failed job, no notification).
+if (!fh_convertapi_configured()) {
+    fh_api_error('engine_not_configured', ['engine' => 'convertapi']);
+}
 
 
 try {
@@ -38,7 +42,7 @@ $temporaryInput = null;
 $outputPath = null;
 
 try {
-    $secret = getenv('CONVERT_API_SECRET');
+    $secret = fh_convertapi_secret();
     if (!$secret || trim($secret) === '') {
         throw new RuntimeException('Conversion service is not configured.');
     }
@@ -68,9 +72,7 @@ try {
         throw new RuntimeException('Only Word documents (.doc or .docx) are supported.');
     }
 
-    if (filesize($uploadedFile['tmp_name']) > 25 * 1024 * 1024) {
-        throw new RuntimeException('The Word document must not exceed 25 MB.');
-    }
+    // Size limits: one per upload kind (MAX_UPLOAD_MB_*), enforced by fh_validate_uploads().
 
     $uploadsDirectory = fh_storage_dir('files');
 
@@ -103,7 +105,7 @@ try {
             )
         ],
         CURLOPT_CONNECTTIMEOUT => 15,
-        CURLOPT_TIMEOUT => 180,
+        CURLOPT_TIMEOUT => fh_convertapi_timeout(),
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2
     ]);

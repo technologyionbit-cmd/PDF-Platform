@@ -11,7 +11,7 @@ import fontkit from "@pdf-lib/fontkit";
 pdfjsLib.GlobalWorkerOptions.workerPort = new PdfjsWorker();
 
 const PdfEditor = ({ file, onCancel }) => {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   const [pdfDoc, setPdfDoc] = useState(null);
   const [totalPages, setTotalPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -686,7 +686,7 @@ const PdfEditor = ({ file, onCancel }) => {
           } else if (data.success) {
             setMessage(t('editor.saved'));
           } else {
-            setError(t('editor.saveFailed', { error: tm(data.message) }));
+            setError(t('editor.saveFailed', { error: te(data) }));
           }
         } catch (uploadErr) {
           console.error("Upload error:", uploadErr);

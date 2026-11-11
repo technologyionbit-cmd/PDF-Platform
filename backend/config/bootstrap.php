@@ -102,12 +102,24 @@ function fh_is_production(): bool
 
 date_default_timezone_set((string)fh_env('APP_TIMEZONE', 'UTC'));
 
+// api/auth_middleware.php and api/processing_helper.php are libraries, not endpoints:
+// a direct HTTP request to them gets a 404 (they would otherwise answer 200 with an empty body).
+if (PHP_SAPI !== 'cli' && in_array(basename(str_replace('\\', '/', (string)($_SERVER['SCRIPT_FILENAME'] ?? ''))), ['auth_middleware.php', 'processing_helper.php'], true)) {
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Not found\n";
+    exit;
+}
+
 require_once FH_BACKEND_DIR . '/lib/db.php';
 require_once FH_BACKEND_DIR . '/lib/http.php';
+require_once FH_BACKEND_DIR . '/lib/errors.php';
 require_once FH_BACKEND_DIR . '/lib/storage.php';
 require_once FH_BACKEND_DIR . '/lib/uploads.php';
 require_once FH_BACKEND_DIR . '/lib/rate_limit.php';
 require_once FH_BACKEND_DIR . '/lib/binaries.php';
+require_once FH_BACKEND_DIR . '/lib/process.php';
+require_once FH_BACKEND_DIR . '/lib/limits.php';
 require_once FH_BACKEND_DIR . '/lib/pdf_normalizer.php';
 require_once FH_BACKEND_DIR . '/api/auth_middleware.php';
 require_once FH_BACKEND_DIR . '/api/processing_helper.php';

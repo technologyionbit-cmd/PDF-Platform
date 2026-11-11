@@ -61,9 +61,12 @@ CREATE TABLE IF NOT EXISTS files (
     mime_type VARCHAR(150) NULL,
     file_size BIGINT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- NULL = kept until the user deletes it; otherwise removed by bin/cleanup.php after this time
+    expires_at DATETIME NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_files_stored_name (stored_name),
     KEY idx_files_user_created (user_id, created_at),
+    KEY idx_files_expires (expires_at),
     CONSTRAINT fk_files_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -136,6 +139,20 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     window_start INT UNSIGNED NOT NULL,
     PRIMARY KEY (bucket, key_hash),
     KEY idx_rate_limits_window (window_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Processing requests refused by rate limits, concurrency limits or the storage quota
+-- (Task 4). No file names; the client IP is stored only as a SHA-256 hash.
+CREATE TABLE IF NOT EXISTS processing_rejections (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NULL,
+    ip_hash CHAR(64) NOT NULL,
+    tool_slug VARCHAR(100) NOT NULL,
+    reason VARCHAR(40) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_rejections_user_created (user_id, created_at),
+    KEY idx_rejections_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Password reset codes (hashed), single use, expiring, attempt-limited.

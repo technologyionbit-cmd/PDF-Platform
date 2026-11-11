@@ -15,7 +15,7 @@ async function readJson(response) {
 }
 
 const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVerification, notice }) => {
-  const { t, tm } = useI18n();
+  const { t, te } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -36,11 +36,11 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
         return;
       }
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Login failed.');
+        throw Object.assign(new Error(data.message || 'Login failed.'), { data });
       }
       onLoginSuccess(data.user);
     } catch (err) {
-      setError(err.message === 'Failed to fetch' ? t('error.network') : tm(err.message));
+      setError(err.message === 'Failed to fetch' ? t('error.network') : te(err));
     } finally {
       setLoading(false);
     }
@@ -60,11 +60,11 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
       });
       const data = await readJson(response);
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Google sign-in failed on the server.');
+        throw Object.assign(new Error(data.message || 'Google sign-in failed on the server.'), { data });
       }
       onLoginSuccess(data.user);
     } catch (err) {
-      setError(tm(err.message) || t('auth.googleFailed'));
+      setError(te(err) || t('auth.googleFailed'));
     } finally {
       setLoading(false);
     }

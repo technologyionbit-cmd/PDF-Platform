@@ -14,7 +14,7 @@ async function readJson(response) {
 }
 
 const ForgotPassword = ({ onSwitchToLogin }) => {
-  const { t, tm } = useI18n();
+  const { t, tm, te } = useI18n();
   const [step, setStep] = useState('request');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -30,7 +30,7 @@ const ForgotPassword = ({ onSwitchToLogin }) => {
     const response = await apiFetch(`${API_BASE}/${endpoint}`, { method: 'POST', body: formData });
     const data = await readJson(response);
     if (!response.ok || !data.success) {
-      throw new Error(data.message || 'Request failed.');
+      throw Object.assign(new Error(data.message || 'Request failed.'), { data });
     }
     return data;
   };
@@ -43,7 +43,7 @@ const ForgotPassword = ({ onSwitchToLogin }) => {
     try {
       await fn();
     } catch (err) {
-      setError(err.message === 'Failed to fetch' ? t('error.network') : tm(err.message));
+      setError(err.message === 'Failed to fetch' ? t('error.network') : te(err));
     } finally {
       setLoading(false);
     }

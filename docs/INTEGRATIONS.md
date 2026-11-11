@@ -25,8 +25,9 @@ PowerPoint, Protect, Unlock, Search & Highlight, Remove Blank Pages.
 |---|---|
 | Executable detection | `fh_ghostscript_path()`. Order: `GHOSTSCRIPT_PATH`, then `PATH` (`gswin64c.exe`/`gswin32c.exe` on Windows, `gs` elsewhere), then `C:\Program Files\gs\gs*\bin` (newest version). Tested: configured path, missing path ("Ghostscript was not found."), stub path |
 | Configurable path | `GHOSTSCRIPT_PATH` in `backend/.env`. Tested |
-| Command execution | All 15 invocations in the suite used `-dSAFER -dBATCH -dNOPAUSE`. Paths are quoted. The `%d` page pattern reaches Ghostscript intact through `cmd.exe`. Passwords with spaces and `#` arrive byte-exact. Plumbing tested |
-| Password safety | On Windows, `escapeshellarg()` silently turns `"`, `%` and `!` into spaces. Protect/Unlock now **refuse** such passwords with a clear message instead of encrypting with a different password than the user typed. New passwords must be 4–128 printable ASCII characters. Tested |
+| Command execution (Task 4) | Every call goes through `fh_ghostscript_run()` (`lib/process.php`): an argument array with **no shell**, `-dSAFER` always first, a hard wall-clock timeout (`GHOSTSCRIPT_TIMEOUT_SECONDS`, default 60; the process tree is killed), at most `GHOSTSCRIPT_MAX_CONCURRENT` (default 2) Ghostscript processes per server (file-lock slots, released automatically if PHP dies; waiting longer than `GHOSTSCRIPT_QUEUE_WAIT_SECONDS` gives `server_busy`), and removal of partial outputs on failure or timeout. Search shares one time budget across all pages. The `%d` page pattern reaches Ghostscript unchanged. Plumbing tested (stub) |
+| Password safety (Task 4) | Protect/Unlock passwords are **never on the command line** (other local users can read process command lines). They are written to a private `@argfile` in `storage/tmp` (mode 0600, overwritten and deleted after the call) and quoted, so spaces and `#` arrive byte-exact. Refused with a clear message: `"` and `\` (no portable escaping in Ghostscript argument files) and, on Windows, `%` and `!`. New passwords must be 4–128 printable ASCII characters. Plumbing tested; **the argfile quoting must be confirmed against the real Ghostscript once installed** (protect, then open the result with the password) |
+| Availability before upload (Task 4) | `capabilities.php` reports `ghostscript.available` (no path, no version). Tool pages show "not available on this server yet" and disable the action; the endpoints refuse with `engine_unavailable` (HTTP 503) **before** creating a job, so no failed job or notification is created. Tested |
 | Error handling | Missing binary, non-zero exit, missing output, and wrong unlock password give clean 4xx/5xx JSON. The job is marked failed. Plumbing tested |
 | Output generation and downloads | Every tool returned a downloadable file with the right name, extension and type (e.g. `three_jpg.zip`, `five.txt`, `three.pptx`, `five_protected.pdf`). **Bug fixed:** PDF→JPG and PDF→PNG returned a ZIP link that was never registered, so it would 404 under private storage. Plumbing tested |
 | Real Ghostscript output (rendering quality, encryption, compression ratio) | **Blocked**: Ghostscript is not installed here |
@@ -48,10 +49,12 @@ Requirements:
 - `exec()` must not be listed in `php.ini` `disable_functions`.
 - Optional: set `GHOSTSCRIPT_PATH` explicitly in production.
 
-**Licence:** Ghostscript is AGPL-3.0 (or a commercial licence from Artifex).
-Running the unmodified binary as a separate process is the usual setup, but
-using AGPL software in a network service should be confirmed by your legal
-adviser.
+**Licence:** Ghostscript is dual-licensed: AGPL-3.0 or a commercial licence from
+Artifex. Artifex's FAQ states that deploying Ghostscript in a SaaS environment
+requires a commercial licence; the AGPL's network clause centres on modified
+versions, so the two readings differ. This needs a decision by counsel and/or an
+Artifex quote before production use (Task 4 Phase 0 audit, launch register item).
+**Status: Blocked** until installation is explicitly authorised.
 
 **How to verify after installing:** run `bin/cleanup.php --dry-run` (sanity
 check), then for each of the 10 tools upload a PDF in the UI and check the
@@ -71,21 +74,40 @@ Tools: Word→PDF, Excel→PDF, PowerPoint→PDF, PDF→Word, PDF→Excel.
 | Configuration | `CONVERT_API_SECRET`. `CONVERT_API_BASE_URL` was added (default `https://v2.convertapi.com`; production accepts only `https://`) so the integration can be tested against a mock |
 | Authentication | Secret sent only as `Authorization: Bearer …`. Verified on all calls: never in the URL, never echoed in error responses. Task 0.5 fixed `excel_to_pdf`, which used `?Secret=` |
 | TLS verification | `CURLOPT_SSL_VERIFYPEER=true`, `VERIFYHOST=2` on all five. Windows PHP needs `curl.cainfo` (see SETUP.md) |
-| Request handling | Multipart `File` upload. MIME type derived from the validated extension, never from the browser (fixed in `excel_to_pdf`). Connect timeout 15 s, total 180 s (added to `excel_to_pdf`, which had none) |
+| Request handling | Multipart `File` upload. MIME type derived from the validated extension, never from the browser (fixed in `excel_to_pdf`). Connect timeout 15 s; total `CONVERT_API_TIMEOUT_SECONDS` (default 60, was a fixed 180 s that exceeded common web-server limits) |
+| Secret handling (Task 4) | Read only through `fh_convertapi_secret()` (`fh_env`, so Apache `SetEnv`, PHP-FPM `env[]`, IIS FastCGI variables and env files all work). `capabilities.php` reports only `configured: true/false`. Upstream error text from ConvertAPI is logged server-side, never shown to users or stored on jobs. Tested: the key never appears in any response |
+| Availability before upload (Task 4) | Not configured: tool pages say "requires configuration" and disable the action; endpoints refuse with `engine_not_configured` (HTTP 503) before creating a job. Tested |
 | Response handling | JSON `Files[0].FileData` base64. The output's magic bytes are verified (`%PDF-` or ZIP), which was added to `excel_to_pdf`. PDF→Excel falls back to text→XLSX when no tables are found |
 | Error handling | Not configured: clean "not configured" message (blocked state). Rejected key, unreachable service, invalid output: clean 4xx/5xx, job marked failed |
 | Download names | **Bug fixed:** PDF→Word downloaded as `<name>.pdf` although the content was DOCX; it is now `<name>.docx`. The others: `<name>.pdf`, `<name>.xlsx` |
 | PHP 8.5 | **Bug fixed:** `excel_to_pdf` turned PHP deprecation notices into HTTP 500, and `curl_close()` is deprecated in 8.5, so Excel→PDF always failed on PHP 8.5. The no-op `curl_close()` calls were removed from all five tools, and the handler now logs notices instead of aborting |
 | Real ConvertAPI conversions | **Blocked**: no API secret available |
 
-### Configuration checklist
+**Status: Blocked / requires configuration.** No API key exists for this
+project yet; automated tests use the local mock only (no requests to
+convertapi.com, no cost).
+
+### Configuring the key (later, when you have one)
 
 1. Create an account at https://www.convertapi.com and copy the **API secret**
-   (Dashboard → Authentication).
-2. `backend/.env`: `CONVERT_API_SECRET=<secret>`. Leave `CONVERT_API_BASE_URL`
-   unset.
-3. Make sure PHP has a CA bundle (`curl.cainfo`).
-4. Privacy: user documents are sent to ConvertAPI (a third party). Mention it in
+   (Dashboard → Authentication). Check the plan's conversion limits first.
+2. Store it **outside the code and outside the web root**, in one of these
+   (first match wins: a real environment variable overrides any file):
+   - Apache vhost (not `.htaccess`): `SetEnv CONVERT_API_SECRET "<secret>"`
+   - PHP-FPM pool: `env[CONVERT_API_SECRET] = <secret>`
+   - IIS: FastCGI application → Environment Variables → `CONVERT_API_SECRET`
+   - An env file outside the web root, readable only by the PHP user
+     (e.g. `/etc/fileaholic/backend.env`, mode 0640), with
+     `FILEAHOLIC_ENV_FILE=/etc/fileaholic/backend.env` set for PHP.
+3. Never put it in `frontend/.env*` (every `VITE_*` value is public), in
+   `backend/.env.example`, in a commit, a ticket, a log or a report. Leave
+   `CONVERT_API_BASE_URL` unset (production accepts only `https://`).
+4. Make sure PHP has a CA bundle (`curl.cainfo`).
+5. Verify without printing the key: `GET /api/capabilities.php` must show
+   `"convertapi":{"configured":true}`, then convert one test document per tool.
+6. If the key is ever exposed: revoke it in the ConvertAPI dashboard, create a
+   new one, and update only the server setting.
+7. Privacy: user documents are sent to ConvertAPI (a third party). Mention it in
    your privacy policy, or use LibreOffice (below).
 
 ### LibreOffice as an alternative (evaluation only; nothing was replaced)

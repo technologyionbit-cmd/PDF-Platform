@@ -152,7 +152,7 @@ function requireUser($pdo)
 {
     $user = validateSession($pdo);
     if (!$user) {
-        respondJson(false, "Unauthorized: Invalid or expired session.", null, 401);
+        fh_api_error('auth_required');
     }
     fh_maybe_cleanup($pdo);
     return $user;
@@ -162,7 +162,7 @@ function requireAdmin($pdo)
 {
     $user = requireUser($pdo);
     if ($user['role'] !== 'admin') {
-        respondJson(false, "Forbidden: Admin access required.", null, 403);
+        fh_api_error('admin_required');
     }
     return $user;
 }

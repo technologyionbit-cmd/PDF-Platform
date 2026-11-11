@@ -24,6 +24,10 @@ if (!$user) {
     exit;
 }
 fh_validate_uploads(['file' => 'pdf']);
+// Refuse before a job is created when the engine is missing (no failed job, no notification).
+if (!fh_ghostscript_available()) {
+    fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
+}
 
 
 try {
@@ -71,9 +75,7 @@ try {
         throw new RuntimeException('Only PDF files are supported.');
     }
 
-    if (filesize($uploadedFile) > 25 * 1024 * 1024) {
-        throw new RuntimeException('The PDF must not exceed 25 MB.');
-    }
+    // Size limits: one per upload kind (MAX_UPLOAD_MB_*), enforced by fh_validate_uploads().
 
     if (file_get_contents($uploadedFile, false, null, 0, 5) !== '%PDF-') {
         throw new RuntimeException('The uploaded file is not a valid PDF.');
@@ -101,13 +103,11 @@ try {
     $maximumPages = 100;
     $renderPattern = $uploadsDirectory . '/pdf_to_powerpoint_render_' . $token . '-%d.jpg';
     $renderedFileGlob = $uploadsDirectory . '/pdf_to_powerpoint_render_' . $token . '-*.jpg';
-    $quotedRenderPattern = '"' . str_replace('"', '""', $renderPattern) . '"';
-    $command = escapeshellarg($ghostscript) .
-        ' -sDEVICE=jpeg -r150 -dJPEGQ=90 -dFirstPage=1 -dLastPage=' . ($maximumPages + 1) .
-        ' -dNOPAUSE -dBATCH -dSAFER -sOutputFile=' . $quotedRenderPattern .
-        ' ' . escapeshellarg($temporaryInput) . ' 2>&1';
-
-    exec($command, $commandOutput, $returnCode);
+    fh_ghostscript_run([
+        '-sDEVICE=jpeg', '-r150', '-dJPEGQ=90', '-dFirstPage=1', '-dLastPage=' . ($maximumPages + 1),
+        '-dNOPAUSE', '-dBATCH', '-sOutputFile=' . $renderPattern, $temporaryInput,
+    ], 'Ghostscript could not render the uploaded PDF.', ['outputs' => [$renderedFileGlob]]);
+    $returnCode = 0;
 
     if ($returnCode !== 0) {
         throw new RuntimeException('Ghostscript could not render the uploaded PDF.');

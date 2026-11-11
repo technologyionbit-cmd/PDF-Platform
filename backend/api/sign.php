@@ -84,9 +84,7 @@ try {
         throw new RuntimeException('The uploaded PDF is not valid.');
     }
 
-    if (filesize($signatureTemporaryFile) > 10 * 1024 * 1024) {
-        throw new RuntimeException('The signature image must be 10 MB or smaller.');
-    }
+    // Size limits: one per upload kind (MAX_UPLOAD_MB_*), enforced by fh_validate_uploads().
 
     $imageInfo = getimagesize($signatureTemporaryFile);
 

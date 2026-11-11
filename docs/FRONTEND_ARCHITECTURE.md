@@ -158,3 +158,23 @@ Languages: English (`en`, default), Arabic (`ar`, RTL), French (`fr`), Spanish
 - The static `<meta name="description">` and Open Graph tags in `index.html` are
   English. The SPA has no server-side rendering, so crawlers see English.
 - Email templates sent by the backend are English (backend unchanged in Task 3).
+
+## Server capabilities, limits and error codes (Task 4)
+
+- `services/capabilities.js` loads `api/capabilities.php` once per page load
+  (`useCapabilities()`). Tools whose engine is missing (`engineState() ===
+  'missing'`) get a "Needs setup" badge on their card and a notice on their
+  page, and the action button is disabled, so nothing is uploaded. The server
+  enforces the same rule (`engine_unavailable` / `engine_not_configured`).
+- Per-file upload limits come from the same response (`uploadLimit()`); files
+  over the limit are refused on selection with `upload.tooLarge`. The server
+  check stays authoritative.
+- API errors: use `te(err)` from `useI18n()` (not `tm(err.message)`). It takes
+  an `Error` with `.data`, a response body, or `{ message, code, params }`.
+  English shows the server's message; other languages use a catalogued
+  translation of the message, else `errc.<error_code>` with `error_params`.
+  Errors thrown from fetch helpers must carry the body:
+  `throw Object.assign(new Error(data.message), { data })`.
+- My Files shows storage used / quota, the retention rule, the expiry of each
+  result and a Keep / Don't keep toggle (`api/file_keep.php`). Results show a
+  retention note (`result.retention`).
