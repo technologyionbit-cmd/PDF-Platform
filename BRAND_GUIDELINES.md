@@ -149,8 +149,8 @@ highlights), Flow Mint and status colours under 5%.
 
 ### Theme tokens
 
-The light theme is the default. The dark theme is defined and ready, but
-opt-in until Task 2.
+The light theme is the default. Since Task 2 users can choose Light, Dark or
+System in the header (stored per browser); every screen is built on these tokens.
 
 | Token (`--fh-color-*`) | Light | Dark |
 |---|---|---|

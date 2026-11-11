@@ -171,6 +171,31 @@ Recommended layout: serve `frontend/dist` and the API from the **same origin**
 `VITE_API_BASE_URL` at build time if the API lives elsewhere, and add that
 frontend origin to `CORS_ALLOWED_ORIGINS`.
 
+**SPA routing (required since Task 2).** The frontend uses real URLs such as
+`/tools/merge-pdf`, `/dashboard/files` and `/admin/users`. The web server must
+answer every non-file, non-API path with `frontend/dist/index.html`, so direct
+links and browser refreshes work (the app then shows the right page, or its own
+404 page):
+
+```nginx
+root /srv/fileaholic/frontend/dist;
+location / {
+    try_files $uri $uri/ /index.html;
+}
+```
+
+Apache (`frontend/dist/.htaccess` or the vhost):
+
+```apache
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/api/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ /index.html [L]
+```
+
+`npm run dev` and `npm run preview` already do this.
+
 Production checklist:
 
 - `APP_ENV=production`, real SMTP settings, HTTPS (cookies become `Secure`
