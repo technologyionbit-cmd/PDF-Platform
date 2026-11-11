@@ -14,6 +14,7 @@ import { getJson, postJson } from '../../services/api';
 import { Link } from '../../lib/router';
 import { fileTypeLabel, formatDateTime, formatFileSize, formatNumber } from '../../utils/format';
 import { useI18n, useT } from '../../i18n';
+import { operationText } from '../../i18n/tools';
 import NotFoundPage from '../NotFound/NotFoundPage';
 
 const SECTIONS = {
@@ -188,7 +189,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
             <div className="table-wrap">
               <table className="data-table">
                 <thead><tr><th scope="col">{t('admin.details.operation')}</th><th scope="col">{t('dash.col.status')}</th><th scope="col">{t('dash.col.date')}</th><th scope="col">{t('admin.details.error')}</th></tr></thead>
-                <tbody>{details.jobs.map((j) => <tr key={j.id}><td className="break-all" dir="auto">{j.operation_type}</td><td><StatusBadge status={j.status} /></td><td>{formatDateTime(j.created_at)}</td><td>{j.error_message ? tm(j.error_message) : '–'}</td></tr>)}</tbody>
+                <tbody>{details.jobs.map((j) => <tr key={j.id}><td className="break-all" dir="auto">{operationText(t, j.operation_type)}</td><td><StatusBadge status={j.status} /></td><td>{formatDateTime(j.created_at)}</td><td>{j.error_message ? tm(j.error_message) : '–'}</td></tr>)}</tbody>
               </table>
             </div>
           ) : <p className="muted">{t('admin.details.noJobs')}</p>}

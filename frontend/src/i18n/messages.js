@@ -45,10 +45,17 @@ const DB_ALIASES = {
   'delete pages': 'delete-pages', 'edit metadata': 'edit-metadata', 'image to pdf': 'add-image-to-pdf',
   'page numbers': 'add-page-numbers', 'pdf to grayscale': 'pdf-to-grayscale', 'search pdf': 'search-pdf',
   watermark: 'watermark-pdf', 'pdf to image': 'pdf-to-jpg',
+  // processing_jobs.operation_type labels written by some endpoints instead of a file name
+  'merge pdf files': 'merge-pdf',
 };
 for (const [alias, id] of Object.entries(DB_ALIASES)) {
   const tool = TOOLS.find((t) => t.id === id);
   if (tool) TOOL_BY_ENGLISH_NAME.set(alias, tool);
+}
+
+/** Registry tool for an English tool name / backend label, or undefined. */
+export function toolByEnglishName(name) {
+  return typeof name === 'string' ? TOOL_BY_ENGLISH_NAME.get(name.trim().toLowerCase()) : undefined;
 }
 
 export function translateMessage(message, { lang, dict, t }, depth = 0) {

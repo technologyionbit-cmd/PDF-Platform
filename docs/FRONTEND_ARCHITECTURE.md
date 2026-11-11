@@ -14,6 +14,7 @@ frontend/src/
     tools.js               TOOL REGISTRY – single source of truth for all 31 tools
     fileTypes.js           accepted input kinds (pdf, image, png, word, excel, powerpoint)
   lib/router.jsx           History-API router: RouterProvider, Link, NavLink, matchPath, safeNextPath
+  i18n/                    I18nProvider + t() (index.jsx), server-message catalogue (messages.js), tool text (tools.js), locales/{en,ar,fr,es}.js
   context/                 AuthContext (me.php session), ThemeContext (light/dark/system)
   services/
     api.js                 getJson / postJson / postForm / uploadForm (XHR upload progress)
@@ -24,7 +25,7 @@ frontend/src/
   layouts/                 SiteLayout (header/main/footer, skip link, focus on navigation), AppLayout (dashboard/admin sidebar)
   components/
     common/                Icon set, ui.jsx (Alert, Modal, ConfirmDialog, Breadcrumbs, Pagination, Field, Segmented…)
-    navigation/            Header (mega menu, user menu, mobile drawer), Footer, Controls (theme menu, language placeholder)
+    navigation/            Header (mega menu, user menu, mobile drawer), Footer, Controls (theme menu, language menu/select)
     illustrations/         primitives, ToolArt (31), HeroArt, SpotArt
     tools/                 ToolCard, ToolGallery, ToolOptions (per-tool settings), PageThumb
     upload/                UploadZone, FileList
@@ -84,3 +85,76 @@ Ghostscript or ConvertAPI show an explicit "unavailable on this server" state).
 (`fh-theme` in localStorage: light, dark or system) is applied by an inline
 script in `index.html` before first paint, then managed by `ThemeContext`.
 Components use tokens only; never hard-code colours.
+
+## Internationalisation (Task 3)
+
+Languages: English (`en`, default), Arabic (`ar`, RTL), French (`fr`), Spanish
+(`es`). No i18n library is used; `src/i18n/index.jsx` is about 150 lines.
+
+**Runtime**
+
+- `I18nProvider` (in `App.jsx`) exposes `useI18n()`, `useT()` and `useTm()`.
+  `t('key', { name })` interpolates `{placeholders}`. Plural values are objects
+  (`{ zero, one, two, few, many, other }`) chosen with `Intl.PluralRules` (Arabic uses
+  all six forms) from `vars.count`.
+- English is bundled. The other locales are lazy chunks, loaded the first time the
+  language is selected.
+- A missing key falls back to English and is recorded in `window.__fhMissingKeys`
+  (used by the QA suites).
+- The choice is stored per browser in `localStorage['fh-lang']`. On the first visit
+  the first supported browser language is used, otherwise English.
+- The inline script in `index.html` sets `<html lang dir>` before first paint. The
+  provider waits for the locale chunk instead of flashing English.
+- Selectors: the header `LanguageMenu`, plus `LanguageSelect` in the mobile menu and
+  on Account settings. Each language is named in its own language, with `lang=`.
+- Switching language does not remount the routes, so selected files, file order,
+  options and the session are kept.
+
+**Where text lives**
+
+- `locales/en.js`: every UI string. Tool and category text is generated from
+  `config/tools.js`, so the registry stays the single source of truth.
+- `locales/{ar,fr,es}.js`: the same keys. The `TOOLS`/`CATS` tables hold the
+  per-tool name, short text, description, action, processing label, output and
+  search keywords.
+- `i18n/tools.js`: `toolText()`, `categoryText()` and `searchToolsI18n()`. Search
+  matches the active language and English.
+- `i18n/messages.js`: `tm(message)` translates English text that comes from the
+  backend, stored notifications or registry validation. Locales hold
+  `'msg:<English template>'` entries. `{n}` and `{v}` match any text, `{tool}` maps an
+  English or database tool name to the translated name, and `{detail}` is translated
+  recursively. The backend API stays English-only and unchanged.
+- `utils/format.js`: dates, relative times and file sizes via `Intl`. Arabic uses
+  `ar-u-nu-latn` (Western digits).
+
+**Adding a string or a language**
+
+1. Add the key to `en.js`, then to every other locale. The parity check compares
+   keys, plural forms and `{placeholders}`. It must report 0 missing.
+2. For a new backend message, add a `msg:` entry to `ar`, `fr` and `es`. Unknown
+   messages are shown in English, marked `lang="en" dir="ltr"`.
+3. For a new language: add it to `LANGUAGES` and `LOADERS` in `i18n/index.jsx` and
+   to the `langs` list in `index.html`, then create `locales/<code>.js`.
+
+**RTL rules**
+
+- Layout uses logical CSS properties (`margin-inline-start`, `inset-inline-end`,
+  `text-align: start`…), so `dir="rtl"` mirrors it without overrides.
+- Directional icons (`arrow-*`, `chevron-*`, log-in/out, send, external-link) get
+  `.icon-dir` and are mirrored with `scaleX(-1)` in RTL.
+- Not mirrored on purpose:
+  - illustrations, which contain Latin "PDF/DOC" labels;
+  - physical page positions (signature and page-number placement), pinned to
+    `dir="ltr"`;
+  - emails, passwords, codes and page lists, which are entered as `dir="ltr"`.
+- Arabic uses IBM Plex Sans Arabic (self-hosted, `unicode-range`). Letter-spacing
+  and uppercase transforms are disabled for `:lang(ar)`, and heading line-height is
+  increased.
+
+**Known limitations**
+
+- Rare backend messages that are not in the `msg:` catalogue are shown in English.
+- Notification text written by an administrator is shown as written.
+- The static `<meta name="description">` and Open Graph tags in `index.html` are
+  English. The SPA has no server-side rendering, so crawlers see English.
+- Email templates sent by the backend are English (backend unchanged in Task 3).

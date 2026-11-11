@@ -894,6 +894,13 @@ const ar = {
   'msg:Your file was successfully processed by {tool}. [Job #{id}]': 'تمت معالجة ملفك بنجاح بواسطة {tool}. [المهمة رقم {id}]',
   'msg:Processing failed for {tool}: {detail} [Job #{id}]': 'فشلت المعالجة في {tool}: {detail} [المهمة رقم {id}]',
   'msg:Processing failed for {tool} [Job #{id}]': 'فشلت المعالجة في {tool} [المهمة رقم {id}]',
+
+  // Client-side fallbacks (services/api.js, Register)
+  'msg:Failed to resend code.': 'تعذّرت إعادة إرسال الرمز.',
+  'msg:Something went wrong.': 'حدث خطأ ما.',
+  'msg:Your session has expired. Please log in again.': 'انتهت صلاحية جلستك. يُرجى تسجيل الدخول مرة أخرى.',
+  'msg:You do not have permission to do this.': 'ليست لديك صلاحية للقيام بذلك.',
+  'msg:Not found.': 'غير موجود.',
 };
 
 export default ar;

@@ -13,7 +13,7 @@ import { secureDownload } from '../../services/download';
 import { getTool, POPULAR_TOOL_IDS, toolPath, TOOLS_BY_JOB_SLUG } from '../../config/tools';
 import { fileTypeLabel, formatDateTime, formatFileSize, formatNumber, formatRelative, parseServerDate } from '../../utils/format';
 import { useI18n, useT } from '../../i18n';
-import { toolText } from '../../i18n/tools';
+import { operationText, toolText } from '../../i18n/tools';
 import NotFoundPage from '../NotFound/NotFoundPage';
 
 const SECTIONS = {
@@ -280,7 +280,7 @@ function History({ history }) {
   const jobs = history.data?.jobs || [];
   const toolLabel = (j) => { const tool = TOOLS_BY_JOB_SLUG[j.tool_slug]; return tool ? toolText(t, tool) : j.tool_name || ''; };
   const q = query.trim().toLocaleLowerCase();
-  const shown = jobs.filter((j) => (status === 'all' || j.status === status) && (!q || `${j.tool_name} ${toolLabel(j)} ${j.operation_type}`.toLocaleLowerCase().includes(q)));
+  const shown = jobs.filter((j) => (status === 'all' || j.status === status) && (!q || `${j.tool_name} ${toolLabel(j)} ${j.operation_type} ${operationText(t, j.operation_type)}`.toLocaleLowerCase().includes(q)));
   const duration = (j) => {
     const a = parseServerDate(j.started_at || j.created_at); const b = parseServerDate(j.completed_at);
     if (!a || !b) return '–';
@@ -318,7 +318,7 @@ function History({ history }) {
                     {shown.map((j) => (
                       <tr key={j.job_id}>
                         <td data-label={t('dash.col.tool')}><ToolBadge slug={j.tool_slug} name={j.tool_name} /></td>
-                        <td data-label={t('dash.col.file')}><span className="truncate" dir="auto" title={j.operation_type}>{j.operation_type || '–'}</span>{j.status === 'failed' && j.error_message && <small className="cell-error">{tm(j.error_message)}</small>}</td>
+                        <td data-label={t('dash.col.file')}><span className="truncate" dir="auto" title={operationText(t, j.operation_type)}>{operationText(t, j.operation_type) || '–'}</span>{j.status === 'failed' && j.error_message && <small className="cell-error">{tm(j.error_message)}</small>}</td>
                         <td data-label={t('dash.col.status')}><StatusBadge status={j.status} /></td>
                         <td data-label={t('dash.col.started')}>{formatDateTime(j.created_at)}</td>
                         <td data-label={t('dash.col.duration')}>{duration(j)}</td>

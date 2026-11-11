@@ -888,6 +888,13 @@ const fr = {
   'msg:Your file was successfully processed by {tool}. [Job #{id}]': 'Votre fichier a été traité avec {tool}. [Tâche n° {id}]',
   'msg:Processing failed for {tool}: {detail} [Job #{id}]': 'Échec du traitement avec {tool} : {detail} [Tâche n° {id}]',
   'msg:Processing failed for {tool} [Job #{id}]': 'Échec du traitement avec {tool} [Tâche n° {id}]',
+
+  // Client-side fallbacks (services/api.js, Register)
+  'msg:Failed to resend code.': 'Impossible de renvoyer le code.',
+  'msg:Something went wrong.': 'Une erreur est survenue.',
+  'msg:Your session has expired. Please log in again.': 'Votre session a expiré. Veuillez vous reconnecter.',
+  'msg:You do not have permission to do this.': 'Vous n’avez pas l’autorisation de faire cela.',
+  'msg:Not found.': 'Introuvable.',
 };
 
 export default fr;

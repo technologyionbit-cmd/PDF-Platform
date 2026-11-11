@@ -113,10 +113,19 @@ export function I18nProvider({ children }) {
     return () => { alive = false; };
   }, [lang, dicts]);
 
-  // Only switch the document once the dictionary is ready, so lang/dir and text change together.
-  const shown = Object.keys(dicts).filter((k) => k !== 'en');
-  const activeLang = dict ? lang : 'en';
-  useEffect(() => { if (dict || failed) applyDocument(dict ? lang : 'en'); }, [lang, dict, failed]);
+  // While a newly chosen language loads, keep rendering the last ready one (never unmount the
+  // app: that would drop focus and component state). Only the very first load in a non-English
+  // language renders nothing until its chunk arrives (no flash of English).
+  const [lastReady, setLastReady] = useState('en');
+  const [booted, setBooted] = useState(lang === 'en');
+  useEffect(() => {
+    if (!dict) return;
+    setLastReady(lang); // eslint-disable-line react-hooks/set-state-in-effect
+    setBooted(true);
+  }, [lang, dict]);
+  const activeLang = dict ? lang : lastReady;
+  // The document switches together with the text, so lang/dir and wording always match.
+  useEffect(() => { if (booted || failed) applyDocument(activeLang); }, [activeLang, booted, failed]);
 
   const setLanguage = useCallback((code) => {
     if (!CODES.includes(code)) return;
@@ -124,20 +133,21 @@ export function I18nProvider({ children }) {
     try { window.localStorage.setItem(STORAGE_KEY, code); } catch { /* ignore */ }
   }, []);
 
+  const activeDict = dicts[activeLang] || en;
   const value = useMemo(() => {
-    const d = dict || en;
+    const d = activeDict;
     const t = makeTranslator(activeLang, d);
     const info = languageInfo(activeLang);
     // tm(): translate an English message from the server / registry (see messages.js).
     const tm = (message) => translateMessage(message, { lang: activeLang, dict: d, t });
     return { lang: activeLang, requested: lang, dir: info.dir, intl: info.intl, t, tm, setLanguage, loading };
-  }, [activeLang, dict, lang, setLanguage, loading]);
+  }, [activeLang, activeDict, lang, setLanguage, loading]);
 
   // Keep the format helpers in step with the rendered language.
   setFormatLocale(value.intl);
   // First load in a non-English language: wait for its (small, local) chunk instead of
   // flashing English text inside an RTL/LTR document that index.html already prepared.
-  if (!dict && !failed && shown.length === 0 && lang !== 'en') return null;
+  if (!booted && !failed) return null;
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
