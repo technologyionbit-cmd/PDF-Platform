@@ -3,9 +3,9 @@
  * Source of truth: brand/tokens/brand-tokens.json – keep values in sync.
  * Guidelines: BRAND_GUIDELINES.md
  *
- * Light theme is the default. The dark theme is defined but opt-in
- * (<html data-theme="dark">) until the UI redesign (Task 2) makes every screen
- * token-based; enabling it earlier would give half-dark screens.
+ * Light theme is the default. The dark theme is applied with
+ * <html data-theme="dark"> by the theme switcher (src/context/ThemeContext.jsx);
+ * since Task 2 every screen is built on these tokens.
  */
 :root {
   /* Brand */

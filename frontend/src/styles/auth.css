@@ -1,0 +1,22 @@
+/* Login, sign-up, verification and password reset. */
+.auth-page { padding: clamp(24px, 5vw, 56px) 0 72px; background: var(--app-tint); min-height: calc(100vh - var(--app-header-h)); }
+.auth-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: clamp(24px, 5vw, 72px); align-items: center; max-width: 1040px; }
+.auth-aside { display: grid; gap: 16px; align-content: center; }
+.auth-aside-art { display: grid; place-items: center; padding: 24px; border-radius: var(--fh-radius-xl); background: var(--art-stage); border: 1px solid color-mix(in srgb, var(--fh-color-primary) 10%, transparent); }
+.auth-aside-title { font-size: 1.5rem; font-weight: var(--fh-weight-bold); letter-spacing: -0.02em; color: var(--fh-color-text); }
+.auth-aside ul { display: grid; gap: 10px; list-style: none; }
+.auth-aside li { display: flex; align-items: center; gap: 10px; color: var(--fh-color-text-secondary); }
+.auth-aside li .icon { color: var(--fh-color-success); }
+.auth-card { padding: clamp(24px, 4vw, 40px); border: 1px solid var(--fh-color-border); border-radius: var(--fh-radius-xl); background: var(--fh-color-surface); box-shadow: var(--fh-shadow-lg); }
+.auth-form h1 { font-size: 1.75rem; }
+.auth-sub { margin: 8px 0 24px; color: var(--fh-color-text-secondary); overflow-wrap: anywhere; }
+.auth-icon { display: inline-grid; place-items: center; width: 52px; height: 52px; margin-bottom: 16px; border-radius: 14px; background: var(--fh-color-primary-subtle); color: var(--fh-color-primary); }
+.auth-form form { margin-top: 4px; }
+.auth-form form .btn { margin-top: 8px; }
+.auth-switch { margin-top: 18px; text-align: center; color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--fh-color-text-tertiary); font-size: var(--fh-text-xs); text-transform: uppercase; letter-spacing: 0.08em; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--fh-color-border); }
+@media (max-width: 860px) {
+  .auth-grid { grid-template-columns: 1fr; max-width: 520px; }
+  .auth-aside { display: none; }
+}

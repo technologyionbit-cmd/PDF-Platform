@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import Icon from '../common/Icon';
+import { Alert, Spinner } from '../common/ui';
+import { Link } from '../../lib/router';
+import { fetchDownload, saveBlob, secureDownload } from '../../services/download';
+import { fileTypeLabel, formatFileSize } from '../../utils/format';
+
+/**
+ * Result screen. The output is fetched once through the authenticated
+ * download endpoint so the real file name (Content-Disposition), type and size
+ * can be shown; "Download" then saves that same file. If the details cannot be
+ * fetched, Download falls back to a direct authenticated download.
+ */
+export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSettings }) {
+  const [file, setFile] = useState(null); // { blob, filename, type, size }
+  const [state, setState] = useState('loading'); // loading | ready | fallback
+  const [downloadError, setDownloadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    if (!result.downloadUrl) return undefined;
+    fetchDownload(result.downloadUrl, `${tool.id}-result`)
+      .then((f) => { if (alive) { setFile(f); setState('ready'); } })
+      .catch(() => { if (alive) setState('fallback'); });
+    return () => { alive = false; };
+  }, [result.downloadUrl, tool.id]);
+
+  const download = async () => {
+    setDownloadError('');
+    if (file) {
+      saveBlob(file.blob, file.filename);
+      setSaved(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await secureDownload(result.downloadUrl, 'download');
+      setSaved(true);
+    } catch (err) {
+      setDownloadError(err.message || 'Download failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const delta = tool.showSizeChange && file && inputSize ? Math.round((1 - file.size / inputSize) * 100) : null;
+
+  return (
+    <div className="result-panel" aria-live="polite">
+      <div className="result-check" aria-hidden="true"><Icon name="check" size={34} strokeWidth={2.4} /></div>
+      <h2 className="result-title" tabIndex={-1} id="result-title">{result.message || 'Your file is ready'}</h2>
+
+      <div className="result-file">
+        <span className="result-file-type">{file ? fileTypeLabel(file.type, file.filename) : state === 'loading' ? <Spinner size={18} /> : <Icon name="file" size={22} />}</span>
+        <span className="result-file-text">
+          <span className="result-file-name">{file ? file.filename : state === 'loading' ? 'Preparing your file…' : tool.output}</span>
+          <span className="result-file-meta">
+            {file ? `${fileTypeLabel(file.type, file.filename)} · ${formatFileSize(file.size)}` : state === 'loading' ? 'Checking file details' : 'File details are not available'}
+          </span>
+        </span>
+        <button type="button" className="btn btn-primary btn-lg result-download" onClick={download} disabled={busy || state === 'loading'}>
+          {busy ? <Spinner size={18} /> : <Icon name="download" size={20} />} {result.downloadText || 'Download'}
+        </button>
+      </div>
+
+      {delta !== null && (
+        <p className={`result-delta ${delta > 0 ? 'is-good' : ''}`}>
+          {formatFileSize(inputSize)} → {formatFileSize(file.size)}
+          {' '}({delta > 0 ? `${delta}% smaller` : delta < 0 ? `${Math.abs(delta)}% larger` : 'same size'})
+        </p>
+      )}
+      {saved && <p className="result-saved"><Icon name="check-circle" size={16} /> Download started. A copy is also saved in <Link to="/dashboard/files">My Files</Link>.</p>}
+      {downloadError && <Alert tone="error">{downloadError}</Alert>}
+
+      <div className="result-actions">
+        <button type="button" className="btn btn-secondary" onClick={onAgain}><Icon name="refresh" size={18} /> Process another file</button>
+        {onEditSettings && <button type="button" className="btn btn-ghost" onClick={onEditSettings}><Icon name="settings" size={18} /> Change settings</button>}
+        <Link to="/tools" className="btn btn-ghost"><Icon name="grid" size={18} /> All tools</Link>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,51 @@
+/* Tool cards and grids (home, /tools, tool pages). */
+/* ---------------------------------------------------------------- Tool cards */
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }
+.tool-grid-featured { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.tool-grid-compact { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+.tool-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 14px 18px;
+  border: 1px solid var(--fh-color-border);
+  border-radius: var(--fh-radius-lg);
+  background: var(--fh-color-surface);
+  color: var(--fh-color-text);
+  text-decoration: none;
+  box-shadow: var(--fh-shadow-sm);
+  transition: transform var(--app-med) var(--app-ease), box-shadow var(--app-med) var(--app-ease), border-color var(--app-med);
+}
+.tool-card:hover { transform: translateY(-3px); box-shadow: var(--fh-shadow-lg); border-color: var(--fh-color-primary-border); color: var(--fh-color-text); }
+.tool-card:focus-visible { outline: 2px solid var(--fh-color-primary); outline-offset: 3px; border-radius: var(--fh-radius-lg); }
+.tool-card-art {
+  display: grid;
+  place-items: center;
+  height: 112px;
+  border-radius: 10px;
+  background: var(--art-stage);
+  overflow: hidden;
+}
+.tool-card-lg .tool-card-art { height: 148px; }
+.tool-card-body { display: grid; gap: 4px; padding-inline: 4px; padding-inline-end: 36px; }
+.tool-card-title { font-size: 1.0625rem; font-weight: var(--fh-weight-semibold); letter-spacing: -0.01em; }
+.tool-card-lg .tool-card-title { font-size: 1.1875rem; }
+.tool-card-text { color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); line-height: 1.45; }
+.tool-card-go {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--fh-color-primary-subtle);
+  color: var(--fh-color-primary);
+  transition: background-color var(--app-fast), color var(--app-fast), transform var(--app-med) var(--app-ease);
+}
+.tool-card:hover .tool-card-go { background: var(--fh-color-primary); color: var(--fh-color-text-on-primary); transform: translateX(2px); }
+

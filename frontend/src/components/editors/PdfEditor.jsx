@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { API_BASE, apiFetch } from "../config";
+import { API_BASE, apiFetch } from "../../config";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
 import * as fabric from "fabric";
@@ -702,40 +702,40 @@ const PdfEditor = ({ file, onCancel }) => {
     <div className="pdf-editor-container">
       <div className="editor-toolbar">
         <div className="toolbar-group">
-          <button className={`tool-btn ${activeMode === "select" ? "active" : ""}`} onClick={() => setActiveMode("select")}>Select</button>
-          <button className={`tool-btn ${activeMode === "text" ? "active" : ""}`} onClick={() => setActiveMode("text")}>Text</button>
-          <label className="tool-btn">
+          <button type="button" aria-pressed={activeMode === "select"} className={`tool-btn ${activeMode === "select" ? "active" : ""}`} onClick={() => setActiveMode("select")}>Select</button>
+          <button type="button" aria-pressed={activeMode === "text"} className={`tool-btn ${activeMode === "text" ? "active" : ""}`} onClick={() => setActiveMode("text")}>Text</button>
+          <label className="tool-btn tool-btn-file">
             Image
-            <input type="file" accept="image/png, image/jpeg" style={{display: "none"}} onChange={handleImageUpload} />
+            <input type="file" accept="image/png, image/jpeg" className="visually-hidden" aria-label="Add image" onChange={handleImageUpload} />
           </label>
-          <button className={`tool-btn ${activeMode === "rect" ? "active" : ""}`} onClick={() => setActiveMode("rect")}>Rect</button>
-          <button className={`tool-btn ${activeMode === "ellipse" ? "active" : ""}`} onClick={() => setActiveMode("ellipse")}>Ellipse</button>
-          <button className={`tool-btn ${activeMode === "line" ? "active" : ""}`} onClick={() => setActiveMode("line")}>Line</button>
-          <button className={`tool-btn ${activeMode === "draw" ? "active" : ""}`} onClick={() => setActiveMode("draw")}>Draw</button>
+          <button type="button" aria-pressed={activeMode === "rect"} className={`tool-btn ${activeMode === "rect" ? "active" : ""}`} onClick={() => setActiveMode("rect")}>Rect</button>
+          <button type="button" aria-pressed={activeMode === "ellipse"} className={`tool-btn ${activeMode === "ellipse" ? "active" : ""}`} onClick={() => setActiveMode("ellipse")}>Ellipse</button>
+          <button type="button" aria-pressed={activeMode === "line"} className={`tool-btn ${activeMode === "line" ? "active" : ""}`} onClick={() => setActiveMode("line")}>Line</button>
+          <button type="button" aria-pressed={activeMode === "draw"} className={`tool-btn ${activeMode === "draw" ? "active" : ""}`} onClick={() => setActiveMode("draw")}>Draw</button>
         </div>
         
         <div className="toolbar-group">
-          <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} title="Text Color" />
-          <input type="number" value={fontSize} onChange={(e) => setFontSize(parseInt(e.target.value))} style={{width: '60px'}} title="Font Size" />
-          <input type="color" value={strokeColor} onChange={(e) => setStrokeColor(e.target.value)} title="Stroke Color" />
-          <input type="number" value={strokeWidth} onChange={(e) => setStrokeWidth(parseInt(e.target.value))} style={{width: '50px'}} title="Stroke Width" />
+          <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} title="Text colour" aria-label="Text colour" />
+          <input type="number" value={fontSize} onChange={(e) => setFontSize(parseInt(e.target.value))} style={{width: '64px'}} title="Font size" aria-label="Font size" className="tool-num" />
+          <input type="color" value={strokeColor} onChange={(e) => setStrokeColor(e.target.value)} title="Stroke colour" aria-label="Stroke colour" />
+          <input type="number" value={strokeWidth} onChange={(e) => setStrokeWidth(parseInt(e.target.value))} style={{width: '56px'}} title="Stroke width" aria-label="Stroke width" className="tool-num" />
         </div>
 
         <div className="toolbar-group">
-          <button className="tool-btn action-btn" onClick={deleteSelected}>Delete</button>
-          <button className="tool-btn cancel-btn" onClick={onCancel} disabled={processing}>Cancel</button>
-          <button className="tool-btn export-btn" onClick={exportPdf} disabled={processing}>Export PDF</button>
+          <button type="button" className="tool-btn action-btn" onClick={deleteSelected}>Delete</button>
+          <button type="button" className="tool-btn cancel-btn" onClick={onCancel} disabled={processing}>Cancel</button>
+          <button type="button" className="tool-btn export-btn" onClick={exportPdf} disabled={processing}>Export PDF</button>
         </div>
       </div>
 
       <div className="editor-pagination">
-        <button className="page-btn" onClick={() => changePage(-1)} disabled={currentPage <= 1 || processing}>Prev</button>
+        <button type="button" className="page-btn" onClick={() => changePage(-1)} disabled={currentPage <= 1 || processing}>Prev</button>
         <span>Page {currentPage} of {totalPages}</span>
-        <button className="page-btn" onClick={() => changePage(1)} disabled={currentPage >= totalPages || processing}>Next</button>
+        <button type="button" className="page-btn" onClick={() => changePage(1)} disabled={currentPage >= totalPages || processing}>Next</button>
       </div>
 
-      {message && <div className="editor-message">{message}</div>}
-      {error && <div className="editor-error">{error}</div>}
+      {message && <div className="editor-message" role="status">{message}</div>}
+      {error && <div className="editor-error" role="alert">{error}</div>}
       
       {downloadUrl && (
         <div className="editor-download">
