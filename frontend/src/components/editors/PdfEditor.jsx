@@ -3,12 +3,11 @@
 import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
 import { useI18n } from "../../i18n";
-import * as pdfjsLib from "pdfjs-dist";
-import PdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
+import { acquirePdf } from "../../services/pdf";
 import * as fabric from "fabric";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-pdfjsLib.GlobalWorkerOptions.workerPort = new PdfjsWorker();
+// pdf.js runs on the app's single shared worker (services/pdf.js, Task 4 Phase 3).
 
 const PdfEditor = ({ file, onCancel }) => {
   const { t, te } = useI18n();
@@ -27,6 +26,8 @@ const PdfEditor = ({ file, onCancel }) => {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [downloadUrl, setDownloadUrl] = useState("");
+  // Latest exported object URL (a ref, so cleanup never sees a stale value and revokes it).
+  const downloadUrlRef = useRef("");
 
   const activeModeRef = useRef(activeMode);
   const textColorRef = useRef(textColor);
@@ -49,7 +50,8 @@ const PdfEditor = ({ file, onCancel }) => {
   
   // Store canvas JSON data per page
   const pageDataRef = useRef({});
-  const fileReaderCache = useRef(null);
+  // Reference-counted pdf.js document of the current file (released on unmount / file change).
+  const pdfHandleRef = useRef(null);
   
 
   useEffect(() => {
@@ -62,12 +64,22 @@ const PdfEditor = ({ file, onCancel }) => {
   }, [file]);
 
   const cleanup = () => {
+    // Order: stop rendering, then let the document go (services/pdf.js destroys it), then the canvas.
+    if (renderTaskRef.current) {
+      renderTaskRef.current.cancel();
+      renderTaskRef.current = null;
+    }
+    if (pdfHandleRef.current) {
+      pdfHandleRef.current.release();
+      pdfHandleRef.current = null;
+    }
     if (fabricCanvasRef.current) {
       fabricCanvasRef.current.dispose();
       fabricCanvasRef.current = null;
     }
-    if (downloadUrl) {
-      URL.revokeObjectURL(downloadUrl);
+    if (downloadUrlRef.current) {
+      URL.revokeObjectURL(downloadUrlRef.current);
+      downloadUrlRef.current = "";
     }
   };
 
@@ -76,12 +88,10 @@ const PdfEditor = ({ file, onCancel }) => {
       setProcessing(true);
       setMessage(t('editor.loading'));
       
-      const arrayBuffer = await file.arrayBuffer();
-      // Store an independent copy for pdf-lib since PDF.js may transfer/detach the original
-      fileReaderCache.current = arrayBuffer.slice(0);
-      
-      const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-      const pdf = await loadingTask.promise;
+      const handle = acquirePdf(file);
+      pdfHandleRef.current = handle;
+      const pdf = await handle.doc;
+      if (pdfHandleRef.current !== handle) return; // unmounted or another file was opened meanwhile
       
       setPdfDoc(pdf);
       setTotalPages(pdf.numPages);
@@ -118,7 +128,8 @@ const PdfEditor = ({ file, onCancel }) => {
         viewport: viewport
       };
 
-      renderTaskRef.current = page.render(renderContext);
+      const task = page.render(renderContext);
+      renderTaskRef.current = pdfHandleRef.current ? pdfHandleRef.current.track(task) : task;
       await renderTaskRef.current.promise;
       renderTaskRef.current = null;
 
@@ -396,7 +407,8 @@ const PdfEditor = ({ file, onCancel }) => {
         pageDataRef.current[currentPage] = fabricCanvasRef.current.toJSON(['isEditedText', 'originalTextBounds', 'coverColor', 'isTextOverlay', 'pdfItem']);
       }
 
-      const pdfBytes = fileReaderCache.current;
+      // Read the original bytes when exporting (no second copy is kept in memory while editing).
+      const pdfBytes = await file.arrayBuffer();
       const pdfLibDoc = await PDFDocument.load(pdfBytes);
       
       pdfLibDoc.registerFontkit(fontkit);
@@ -663,7 +675,8 @@ const PdfEditor = ({ file, onCancel }) => {
       const finalPdfBytes = await pdfLibDoc.save();
       const blob = new Blob([finalPdfBytes], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
-      
+      if (downloadUrlRef.current) URL.revokeObjectURL(downloadUrlRef.current); // previous export
+      downloadUrlRef.current = url;
       setDownloadUrl(url);
       setMessage(t('editor.exportedSyncing'));
 

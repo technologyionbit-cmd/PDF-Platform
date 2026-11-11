@@ -13,17 +13,28 @@ export function usePdfInfo(file) {
   return file && state.file === file ? state.info : null;
 }
 
-/** Lazily rendered page thumbnail (data URL or null). Renders only when `enabled`. */
+/**
+ * Lazily rendered page thumbnail (object URL or null). Renders only when `enabled`.
+ * Unmounting (or a change of file/page) aborts a queued or running render and revokes the URL.
+ */
 export function usePageThumbnail(file, pageNumber, width = 140, enabled = true) {
   const [state, setState] = useState({ key: '', src: null });
   const key = file ? `${file.name}:${file.size}:${file.lastModified}:${pageNumber}:${width}` : '';
   useEffect(() => {
     if (!file || !enabled) return undefined;
-    let alive = true;
-    renderThumbnail(file, pageNumber, width)
-      .then((src) => { if (alive) setState({ key, src }); })
-      .catch(() => { if (alive) setState({ key, src: null }); });
-    return () => { alive = false; };
+    const controller = new AbortController();
+    let url = null;
+    renderThumbnail(file, pageNumber, width, { signal: controller.signal })
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setState({ key, src: url });
+      })
+      .catch(() => { if (!controller.signal.aborted) setState({ key, src: null }); });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [file, pageNumber, width, enabled, key]);
   return state.key === key ? state.src : null;
 }

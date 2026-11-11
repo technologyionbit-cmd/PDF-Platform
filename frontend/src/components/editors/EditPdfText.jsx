@@ -3,9 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
 import { useI18n } from "../../i18n";
-import * as pdfjsLib from "pdfjs-dist/build/pdf";
-import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min?url";
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
+// pdf.js runs on the app's single shared worker (services/pdf.js, Task 4 Phase 3).
+import { acquirePdf, loadPdfLib } from "../../services/pdf";
 
 
 const EditPdfText = ({ file, onBack, onComplete }) => {
@@ -23,22 +22,32 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
   
   const canvasRef = useRef(null);
   const renderTaskRef = useRef(null);
+  const pdfHandleRef = useRef(null);
+  const libRef = useRef(null);
 
   useEffect(() => {
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        try {
-          const typedarray = new Uint8Array(e.target.result);
-          const pdf = await pdfjsLib.getDocument({ data: typedarray }).promise;
-          setPdfDoc(pdf);
-          setPageNum(1);
-        } catch (err) {
-          setError(err.name === 'PasswordException' ? t('opt.encrypted') : t('editor.couldNotLoad'));
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
+    if (!file) return undefined;
+    const handle = acquirePdf(file);
+    pdfHandleRef.current = handle;
+    let alive = true;
+    Promise.all([handle.doc, loadPdfLib()])
+      .then(([pdf, lib]) => {
+        if (!alive) return;
+        libRef.current = lib;
+        setPdfDoc(pdf);
+        setPageNum(1);
+      })
+      .catch((err) => {
+        if (alive) setError(err.name === 'PasswordException' ? t('opt.encrypted') : t('editor.couldNotLoad'));
+      });
+    return () => {
+      // Stop rendering first, then release the document (services/pdf.js destroys it).
+      alive = false;
+      renderTaskRef.current?.cancel();
+      renderTaskRef.current = null;
+      handle.release();
+      if (pdfHandleRef.current === handle) pdfHandleRef.current = null;
+    };
   }, [file]);
 
   const renderPage = async (num, pdf) => {
@@ -47,7 +56,8 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
       const page = await pdf.getPage(num);
       const viewport = page.getViewport({ scale });
       const canvas = canvasRef.current;
-      const ctx = canvas.getContext("2d");
+      // Many single-pixel reads below: keep the canvas in CPU memory (no GPU read-backs).
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
       
       canvas.height = viewport.height;
       canvas.width = viewport.width;
@@ -61,7 +71,8 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
         renderTaskRef.current.cancel();
       }
       
-      renderTaskRef.current = page.render(renderContext);
+      const task = page.render(renderContext);
+      renderTaskRef.current = pdfHandleRef.current ? pdfHandleRef.current.track(task) : task;
       await renderTaskRef.current.promise;
       
       // Extract text
@@ -73,7 +84,7 @@ const EditPdfText = ({ file, onBack, onComplete }) => {
       } else {
         setIsScanned(false);
         const items = textContent.items.map(item => {
-          const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+          const tx = libRef.current.Util.transform(viewport.transform, item.transform);
           const fontHeight = Math.sqrt(tx[2] * tx[2] + tx[3] * tx[3]);
           const fontAscent = fontHeight;
           const px = tx[4];

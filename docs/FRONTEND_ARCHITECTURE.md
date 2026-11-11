@@ -78,6 +78,39 @@ Ghostscript or ConvertAPI show an explicit "unavailable on this server" state).
 - Entry bundle 237 kB (72 kB gzip), down from 2.1 MB.
 - Illustrations are inline SVG components: no image requests.
 - Fonts are self-hosted with `unicode-range` and `font-display: swap`.
+- One pdf.js worker file in the build (the Edit PDF editor's private `?worker` copy, 1.15 MB,
+  was removed in Task 4 Phase 3).
+
+### pdf.js lifecycle (Task 4 Phase 3)
+
+All pdf.js work goes through `services/pdf.js` (thumbnails, page counts, metadata and both
+editors). Before Phase 3 every inspected PDF started its own worker thread that was never
+released (10 PDFs on Merge = 10 threads, still alive after leaving the page).
+
+| Rule | How |
+|---|---|
+| One worker for the whole app | A shared `PDFWorker`, created on first use and passed to every `getDocument()`. |
+| Documents are reference-counted | `acquirePdf(file)` returns `{ doc, track(renderTask), release() }`. Thumbnails, page counts and the editors hold a handle only while they use the document. React StrictMode's double mount is safe: every acquire has exactly one release (extra calls are ignored). |
+| Order of teardown | With no handles left, a document stays open 10 s (a page grid does not re-parse the file per thumbnail). Then its tracked render tasks are cancelled and awaited, then `destroy()` runs. |
+| Worker shutdown | Only after every document is destroyed and nothing is rendering, queued or opening for 30 s. It is created again on the next use. The worker is never destroyed while a document or render uses it. |
+| Crash / hang | Opening has a 45 s limit, page operations 20 s. On a timeout the worker and the documents on it are discarded (they cannot be used any more) and the operation is retried once on a fresh worker. |
+| Thumbnails | At most 2 render at the same time. Each is a JPEG Blob shown through an object URL that the hook revokes on unmount or change. Queued or running renders are aborted on unmount. The canvas backing store is released (width/height 0) right after encoding. Page counts / metadata are cached per File. |
+| Editors | `PdfEditor` and `EditPdfText` use the shared worker, cancel their render task and release the document on unmount or file change. `PdfEditor` reads the file bytes again at export instead of keeping a second copy, and revokes its exported object URL. `EditPdfText` uses `willReadFrequently` for its many pixel reads. |
+| Diagnostics | Development builds only: `window.__fhPdfStats` (workers created/destroyed, open documents, active renders) and `window.__fhPdf` (`crashWorker()`, `setTimeouts()`) for the QA suites. Not present in production builds. |
+
+### Paged History and My Files (Task 4 Phase 3)
+
+The Dashboard no longer downloads every row. History and My Files request 20 rows per page
+(`?page=N` is kept in the URL). Search, the status/type filters, sorting, the counts, the
+file-type list and the "expiring soon" warning are computed by the server over **all** rows.
+The Overview uses the server counts and the 5 newest rows of each list.
+
+- History search in another language: the browser sends the tools whose translated name
+  matches (`tools=slug,…`); the server also matches file names, operation labels and the
+  English tool names. Translated searches therefore cover the whole history.
+- Changing search, filter or sort returns to page 1. After Delete/Keep the page is reloaded;
+  if it no longer exists (last row of the last page deleted) the previous page is shown.
+- API details: `docs/API_ERRORS.md` → "Paged lists".
 
 ## Theming
 

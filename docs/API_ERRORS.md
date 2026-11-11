@@ -76,6 +76,20 @@ status used by code paths that raise the error explicitly.
 | `GET` (session required) | `{ "preferences": { "language": "fr" \| null } }` |
 | `POST` JSON `{ "language": "ar" }` | 200 with the value read back from the database; 400 `language_invalid` / `invalid_request`; 401 `auth_required`; 403 `origin_not_allowed` (untrusted Origin); 429 `rate_limited` (`PREFERENCES_MAX_PER_HOUR`, default 120); 503 `server_misconfigured` before the migration; 503 `preference_not_saved` |
 
+### Paged lists: `history.php` and `my_files.php` (Task 4 Phase 3)
+
+Both are `GET` only (405 otherwise) and require a session.
+
+| Mode | When | Response |
+|---|---|---|
+| **Paged** (the SPA) | `page` and/or `per_page` given | rows of that page + `page`, `per_page` (default 20, max 100), `total` (rows matching every filter), `total_pages`, `has_more` |
+| **Legacy** (backward compatible) | neither given | the earlier shape (`jobs` / `files` + `storage`), **at most the newest 500 rows**, plus `has_more` (true when rows were left out) and `limit: 500`. No request is ever unbounded. |
+
+- Order is always stable: `created_at DESC, id DESC` (ties broken by id), so pages never repeat or skip a row while the data is unchanged.
+- `history.php`: `status` = `all|completed|failed|processing|pending`, `q` (file name / operation label / English tool name or slug), `tools` = comma-separated tool slugs (OR-combined with `q`), `sort` = `newest|oldest`. Paged responses add `counts: {all, completed, failed, processing}` for the same search (status filter not applied).
+- `my_files.php`: `q` (file name), `type` (label such as `PDF`, `DOCX`; same rules as the frontend's `fileTypeLabel()`), `sort` = `newest|oldest|name|size`. Paged responses add `total_all` (every listed file), `types` (labels present in all files) and `expiring_soon` (files expiring within 24 h).
+- Invalid `page`, `per_page`, `status`, `sort` or `type` → 400 `invalid_request`. A page past the end returns no rows with the real `total`. `%` and `_` in `q` are matched literally.
+
 `login.php`, `login_firebase.php` and `me.php` include `user.preferred_language` (`null`
 when none is saved). `register.php`, `resend_verification.php`,
 `password_reset_request.php` and `login_firebase.php` accept an optional `language`.

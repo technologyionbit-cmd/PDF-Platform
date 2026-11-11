@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppLayout, { PageHeader } from '../../layouts/AppLayout';
 import Icon from '../../components/common/Icon';
 import ToolArt from '../../components/illustrations/ToolArt';
-import { Alert, ConfirmDialog, EmptyState, Field, PageLoader, Spinner, StatusBadge } from '../../components/common/ui';
+import { Alert, ConfirmDialog, EmptyState, Field, PageLoader, Pagination, Spinner, StatusBadge } from '../../components/common/ui';
 import { ThemeSegmented, LanguageSelect } from '../../components/navigation/Controls';
 import { useAuth } from '../../context/AuthContext';
 import useApi from '../../hooks/useApi';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
-import { Link, useNavigate } from '../../lib/router';
+import { Link, useLocation, useNavigate } from '../../lib/router';
 import { postJson } from '../../services/api';
 import { secureDownload } from '../../services/download';
-import { getTool, POPULAR_TOOL_IDS, toolPath, TOOLS_BY_JOB_SLUG } from '../../config/tools';
+import { getTool, POPULAR_TOOL_IDS, toolPath, TOOLS, TOOLS_BY_JOB_SLUG } from '../../config/tools';
 import { fileTypeLabel, formatDateTime, formatFileSize, formatNumber, formatRelative, parseServerDate } from '../../utils/format';
 import { useI18n, useT } from '../../i18n';
 import { operationText, toolText } from '../../i18n/tools';
@@ -50,15 +50,65 @@ function LoadState({ loading, error, onRetry, children }) {
   return children;
 }
 
+// ------------------------------------------------------------------ Paging helpers (Task 4 Phase 3)
+// History and My Files are paged on the server: search, filters, sorting and counts cover every
+// record, not only the rows on screen. The page number lives in the URL (?page=N).
+const PER_PAGE = 20;
+
+function usePageParam() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const page = Math.max(1, Number.parseInt(new URLSearchParams(search).get('page') || '1', 10) || 1);
+  const setPage = useCallback((n) => {
+    const params = new URLSearchParams(window.location.search);
+    if (n <= 1) params.delete('page'); else params.set('page', String(n));
+    const qs = params.toString();
+    navigate(`${pathname}${qs ? `?${qs}` : ''}`, { replace: true, scroll: false });
+  }, [navigate, pathname]);
+  return [page, setPage];
+}
+
+function useDebounced(value, ms = 300) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return v;
+}
+
+/** After a delete/keep the current page may no longer exist: go to the last page that does. */
+function useClampPage(data, page, setPage) {
+  useEffect(() => {
+    if (data && data.total_pages && page > data.total_pages) setPage(data.total_pages);
+  }, [data, page, setPage]);
+}
+
+function ListPager({ data, page, onChange, loading, anchorRef }) {
+  if (!data || !data.total_pages || data.total_pages <= 1) return null;
+  return (
+    <Pagination
+      page={Math.min(page, data.total_pages)}
+      totalPages={data.total_pages}
+      disabled={loading}
+      onChange={(n) => { onChange(n); anchorRef.current?.scrollIntoView({ block: 'start' }); }}
+    />
+  );
+}
+
 // ------------------------------------------------------------------ Overview
-function Overview({ user, files, history, notifications }) {
+function Overview({ user, notifications }) {
   const t = useT();
+  // Only the 5 newest rows plus server-side counts (never the whole history).
+  const files = useApi('my_files.php', { page: 1, per_page: 5 });
+  const history = useApi('history.php', { page: 1, per_page: 5 });
   const fileList = files.data?.files || [];
   const jobs = history.data?.jobs || [];
   const notes = notifications.data?.notifications || [];
-  const storage = fileList.reduce((n, f) => n + Number(f.file_size || 0), 0);
-  const completed = jobs.filter((j) => j.status === 'completed').length;
-  const failed = jobs.filter((j) => j.status === 'failed').length;
+  const fileCount = Number(files.data?.total_all ?? 0);
+  const storage = Number(files.data?.storage?.used_bytes ?? 0);
+  const completed = Number(history.data?.counts?.completed ?? 0);
+  const failed = Number(history.data?.counts?.failed ?? 0);
   const unread = notes.filter((n) => Number(n.is_read) !== 1).length;
   const first = (user.name || '').split(/\s+/)[0] || '';
   const loading = files.loading || history.loading || notifications.loading;
@@ -70,7 +120,7 @@ function Overview({ user, files, history, notifications }) {
           <div className="stat-grid">
             <Link to="/dashboard/files" className="stat-card">
               <span className="stat-icon"><Icon name="folder" size={20} /></span>
-              <span className="stat-value">{formatNumber(fileList.length)}</span>
+              <span className="stat-value">{formatNumber(fileCount)}</span>
               <span className="stat-label">{t('dash.stat.files', { size: formatFileSize(storage) })}</span>
             </Link>
             <Link to="/dashboard/history" className="stat-card">
@@ -101,7 +151,7 @@ function Overview({ user, files, history, notifications }) {
                 <EmptyState art="files" title={t('dash.noFilesYet')} action={<Link to="/tools" className="btn btn-secondary btn-sm">{t('dash.openTool')}</Link>}>{t('dash.noFilesYetText')}</EmptyState>
               ) : (
                 <ul className="mini-list">
-                  {fileList.slice(0, 5).map((f) => (
+                  {fileList.map((f) => (
                     <li key={f.id}>
                       <span className="file-chip">{fileTypeLabel(f.mime_type, f.original_name)}</span>
                       <span className="mini-list-main"><span className="truncate" dir="auto">{f.original_name}</span><small>{formatFileSize(f.file_size)} · {formatRelative(f.created_at)}</small></span>
@@ -119,7 +169,7 @@ function Overview({ user, files, history, notifications }) {
                 <EmptyState art="history" title={t('dash.noActivity')}>{t('dash.noActivityText')}</EmptyState>
               ) : (
                 <ul className="mini-list">
-                  {jobs.slice(0, 5).map((j) => (
+                  {jobs.map((j) => (
                     <li key={j.job_id}>
                       <ToolBadge slug={j.tool_slug} name={j.tool_name} />
                       <span className="mini-list-end"><StatusBadge status={j.status} /><small>{formatRelative(j.created_at)}</small></span>
@@ -146,9 +196,11 @@ function Overview({ user, files, history, notifications }) {
 }
 
 // ------------------------------------------------------------------ Files
-function Files({ files }) {
+function Files() {
   const { t, te } = useI18n();
+  const [page, setPage] = usePageParam();
   const [query, setQuery] = useState('');
+  const q = useDebounced(query.trim());
   const [type, setType] = useState('all');
   const [sort, setSort] = useState('newest');
   const [confirm, setConfirm] = useState(null);
@@ -156,28 +208,27 @@ function Files({ files }) {
   const [message, setMessage] = useState(null);
   const [downloading, setDownloading] = useState(null);
   const [keeping, setKeeping] = useState(null);
-  const list = useMemo(() => files.data?.files || [], [files.data]);
+  const anchor = useRef(null);
+  // Server-side search / type / sort / paging: the results cover every stored file.
+  const params = useMemo(() => ({ page, per_page: PER_PAGE, q, type: type === 'all' ? '' : type, sort }), [page, q, type, sort]);
+  const files = useApi('my_files.php', params);
+  const data = files.data;
+  useClampPage(data, page, setPage);
+  const shown = data?.files || [];
   // Retention (Task 4): results expire after N days unless kept; kept files stay until deleted.
-  const storage = files.data?.storage || null;
+  const storage = data?.storage || null;
   const retentionDays = Number(storage?.output_retention_days) || 0;
   const canKeep = Boolean(storage?.expiry_supported) && retentionDays > 0;
   const quota = Number(storage?.quota_bytes) || 0;
   const used = Number(storage?.used_bytes) || 0;
   const usedPct = quota ? Math.min(100, Math.round((used / quota) * 100)) : 0;
-  const [now] = useState(() => Date.now());
-  const expiringSoon = useMemo(() => list.filter((f) => !f.kept && f.expires_at && (parseServerDate(f.expires_at) || 0) - now < 86400000).length, [list, now]);
-  const types = useMemo(() => [...new Set(list.map((f) => fileTypeLabel(f.mime_type, f.original_name)))].sort(), [list]);
-  const shown = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    const out = list.filter((f) => (!q || String(f.original_name).toLocaleLowerCase().includes(q)) && (type === 'all' || fileTypeLabel(f.mime_type, f.original_name) === type));
-    const by = {
-      newest: (a, b) => (parseServerDate(b.created_at) || 0) - (parseServerDate(a.created_at) || 0),
-      oldest: (a, b) => (parseServerDate(a.created_at) || 0) - (parseServerDate(b.created_at) || 0),
-      name: (a, b) => String(a.original_name).localeCompare(String(b.original_name)),
-      size: (a, b) => Number(b.file_size) - Number(a.file_size),
-    }[sort];
-    return [...out].sort(by);
-  }, [list, query, type, sort]);
+  const expiringSoon = Number(data?.expiring_soon ?? 0);
+  const types = data?.types || [];
+  const total = Number(data?.total ?? 0);
+  const totalAll = Number(data?.total_all ?? 0);
+  const filtered = Boolean(q) || type !== 'all';
+  // Any change of search, type or sort starts again at page 1.
+  const onFilter = (setter) => (value) => { setter(value); if (page !== 1) setPage(1); };
 
   const doDelete = async () => {
     setDeleting(true);
@@ -221,7 +272,7 @@ function Files({ files }) {
     }
   };
 
-  const countText = shown.length !== list.length ? t('dash.files.countOf', { shown: t('count.files', { count: shown.length }), total: formatNumber(list.length) }) : t('count.files', { count: shown.length });
+  const countText = filtered ? t('dash.files.countOf', { shown: t('count.files', { count: total }), total: formatNumber(totalAll) }) : t('count.files', { count: totalAll });
 
   return (
     <>
@@ -246,28 +297,28 @@ function Files({ files }) {
       {canKeep && expiringSoon > 0 && <Alert tone="warning">{t('dash.files.expiringSoon', { count: expiringSoon })}</Alert>}
       {message && <Alert tone={message.tone} onClose={() => setMessage(null)}>{message.text}</Alert>}
       <LoadState loading={files.loading && !files.data} error={!files.data && files.error} onRetry={files.reload}>
-        {list.length === 0 ? (
+        {totalAll === 0 ? (
           <EmptyState art="files" title={t('dash.files.empty')} action={<Link to="/tools" className="btn btn-primary">{t('dash.files.emptyAction')}</Link>}>
             {t('dash.files.emptyText')}
           </EmptyState>
         ) : (
           <>
-            <div className="table-toolbar">
+            <div className="table-toolbar" ref={anchor}>
               <div className="search-field search-field-sm">
                 <Icon name="search" size={17} className="search-field-icon" />
                 <label htmlFor="files-search" className="visually-hidden">{t('dash.files.search')}</label>
-                <input id="files-search" type="search" placeholder={t('dash.files.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input id="files-search" type="search" placeholder={t('dash.files.searchPlaceholder')} value={query} onChange={(e) => onFilter(setQuery)(e.target.value)} />
               </div>
               <div className="select-wrap">
                 <label htmlFor="files-type" className="visually-hidden">{t('dash.files.type')}</label>
-                <select id="files-type" className="select" value={type} onChange={(e) => setType(e.target.value)}>
+                <select id="files-type" className="select" value={type} onChange={(e) => onFilter(setType)(e.target.value)}>
                   <option value="all">{t('dash.files.allTypes')}</option>
                   {types.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               </div>
               <div className="select-wrap">
                 <label htmlFor="files-sort" className="visually-hidden">{t('dash.files.sort')}</label>
-                <select id="files-sort" className="select" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <select id="files-sort" className="select" value={sort} onChange={(e) => onFilter(setSort)(e.target.value)}>
                   <option value="newest">{t('dash.files.newest')}</option>
                   <option value="oldest">{t('dash.files.oldest')}</option>
                   <option value="name">{t('dash.files.byName')}</option>
@@ -275,11 +326,11 @@ function Files({ files }) {
                 </select>
               </div>
             </div>
-            <p className="table-count" aria-live="polite">{countText}</p>
+            <p className="table-count" aria-live="polite">{countText}{files.loading && <> <Spinner size={13} /></>}</p>
             {shown.length === 0 ? (
               <EmptyState art="search" title={t('dash.files.noMatch')}>{t('dash.files.noMatchText')}</EmptyState>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" aria-busy={files.loading || undefined}>
                 <table className="data-table responsive-table files-table">
                   <thead><tr><th scope="col">{t('dash.col.name')}</th><th scope="col" className="col-type">{t('dash.col.type')}</th><th scope="col">{t('dash.col.size')}</th><th scope="col">{t('dash.col.created')}</th>{canKeep && <th scope="col">{t('dash.col.expires')}</th>}<th scope="col"><span className="visually-hidden">{t('dash.col.actions')}</span></th></tr></thead>
                   <tbody>
@@ -315,6 +366,7 @@ function Files({ files }) {
                 </table>
               </div>
             )}
+            <ListPager data={data} page={page} onChange={setPage} loading={files.loading} anchorRef={anchor} />
           </>
         )}
       </LoadState>
@@ -326,15 +378,30 @@ function Files({ files }) {
 }
 
 // ------------------------------------------------------------------ History
-function History({ history }) {
+function History() {
   const { t, tm } = useI18n();
   const initial = new URLSearchParams(window.location.search).get('status') || 'all';
   const [status, setStatus] = useState(initial);
+  const [page, setPage] = usePageParam();
   const [query, setQuery] = useState('');
-  const jobs = history.data?.jobs || [];
-  const toolLabel = (j) => { const tool = TOOLS_BY_JOB_SLUG[j.tool_slug]; return tool ? toolText(t, tool) : j.tool_name || ''; };
-  const q = query.trim().toLocaleLowerCase();
-  const shown = jobs.filter((j) => (status === 'all' || j.status === status) && (!q || `${j.tool_name} ${toolLabel(j)} ${j.operation_type} ${operationText(t, j.operation_type)}`.toLocaleLowerCase().includes(q)));
+  const q = useDebounced(query.trim());
+  const anchor = useRef(null);
+  // The server matches file names / labels and English tool names; tools whose name matches in
+  // the interface language are sent as slugs, so translated searches cover the whole history.
+  const toolSlugs = useMemo(() => {
+    const needle = q.toLocaleLowerCase();
+    if (!needle) return '';
+    return TOOLS.filter((tool) => toolText(t, tool).toLocaleLowerCase().includes(needle) || tool.name.toLocaleLowerCase().includes(needle))
+      .map((tool) => tool.jobSlug).filter(Boolean).join(',');
+  }, [q, t]);
+  const params = useMemo(() => ({ page, per_page: PER_PAGE, status: status === 'all' ? '' : status, q, tools: toolSlugs }), [page, status, q, toolSlugs]);
+  const history = useApi('history.php', params);
+  const data = history.data;
+  useClampPage(data, page, setPage);
+  const shown = data?.jobs || [];
+  const total = Number(data?.total ?? 0);
+  const everything = Number(data?.counts?.all ?? 0);
+  const setFilterStatus = (s) => { setStatus(s); if (page !== 1) setPage(1); };
   const duration = (j) => {
     const a = parseServerDate(j.started_at || j.created_at); const b = parseServerDate(j.completed_at);
     if (!a || !b) return '–';
@@ -345,27 +412,27 @@ function History({ history }) {
     <>
       <PageHeader title={t('dash.history.title')} description={t('dash.history.sub')} />
       <LoadState loading={history.loading && !history.data} error={!history.data && history.error} onRetry={history.reload}>
-        {jobs.length === 0 ? (
+        {everything === 0 && !q ? (
           <EmptyState art="history" title={t('dash.history.empty')} action={<Link to="/tools" className="btn btn-primary">{t('notFound.browse')}</Link>}>{t('dash.history.emptyText')}</EmptyState>
         ) : (
           <>
-            <div className="table-toolbar">
+            <div className="table-toolbar" ref={anchor}>
               <div className="search-field search-field-sm">
                 <Icon name="search" size={17} className="search-field-icon" />
                 <label htmlFor="history-search" className="visually-hidden">{t('dash.history.search')}</label>
-                <input id="history-search" type="search" placeholder={t('dash.history.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input id="history-search" type="search" placeholder={t('dash.history.searchPlaceholder')} value={query} onChange={(e) => { setQuery(e.target.value); if (page !== 1) setPage(1); }} />
               </div>
               <div className="chip-row" role="group" aria-label={t('dash.history.filter')}>
                 {['all', 'completed', 'failed', 'processing'].map((s) => (
-                  <button key={s} type="button" data-status={s} className={`chip ${status === s ? 'is-active' : ''}`} aria-pressed={status === s} onClick={() => setStatus(s)}>
+                  <button key={s} type="button" data-status={s} className={`chip ${status === s ? 'is-active' : ''}`} aria-pressed={status === s} onClick={() => setFilterStatus(s)}>
                     {s === 'all' ? t('dash.all') : t(`status.${s}`)}
                   </button>
                 ))}
               </div>
             </div>
-            <p className="table-count" aria-live="polite">{t('count.jobs', { count: shown.length })}</p>
+            <p className="table-count" aria-live="polite">{t('count.jobs', { count: total })}{history.loading && <> <Spinner size={13} /></>}</p>
             {shown.length === 0 ? <EmptyState art="search" title={t('dash.history.noMatch')} /> : (
-              <div className="table-wrap">
+              <div className="table-wrap" aria-busy={history.loading || undefined}>
                 <table className="data-table responsive-table">
                   <thead><tr><th scope="col">{t('dash.col.tool')}</th><th scope="col">{t('dash.col.file')}</th><th scope="col">{t('dash.col.status')}</th><th scope="col">{t('dash.col.started')}</th><th scope="col">{t('dash.col.duration')}</th></tr></thead>
                   <tbody>
@@ -382,6 +449,7 @@ function History({ history }) {
                 </table>
               </div>
             )}
+            <ListPager data={data} page={page} onChange={setPage} loading={history.loading} anchorRef={anchor} />
           </>
         )}
       </LoadState>
@@ -479,10 +547,7 @@ export default function DashboardPage({ section = 'overview' }) {
   const { user, isAdmin } = useAuth();
   const meta = SECTIONS[section];
   useDocumentTitle(meta ? t(meta.titleKey) : t('nav.dashboard'), t('meta.desc.dashboard'));
-  const needFiles = section === 'overview' || section === 'files';
-  const needHistory = section === 'overview' || section === 'history';
-  const files = useApi('my_files.php', null, { enabled: Boolean(meta) && needFiles });
-  const history = useApi('history.php', null, { enabled: Boolean(meta) && needHistory });
+  // Overview, My Files and History load their own (paged) data; see usePageParam above.
   const notifications = useApi('notifications.php', null, { enabled: Boolean(meta) });
   if (!meta) return <NotFoundPage />;
   const unread = (notifications.data?.notifications || []).filter((n) => Number(n.is_read) !== 1).length;
@@ -496,9 +561,9 @@ export default function DashboardPage({ section = 'overview' }) {
   const footerNav = isAdmin ? [{ to: '/admin', label: t('nav.adminPanel'), icon: 'shield' }] : null;
   return (
     <AppLayout label={t('nav.dashboard')} nav={nav} footerNav={footerNav}>
-      {section === 'overview' && <Overview user={user} files={files} history={history} notifications={notifications} />}
-      {section === 'files' && <Files files={files} />}
-      {section === 'history' && <History history={history} />}
+      {section === 'overview' && <Overview user={user} notifications={notifications} />}
+      {section === 'files' && <Files />}
+      {section === 'history' && <History />}
       {section === 'notifications' && <Notifications notifications={notifications} />}
       {section === 'profile' && <Profile user={user} />}
     </AppLayout>
