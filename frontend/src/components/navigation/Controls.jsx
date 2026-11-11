@@ -5,6 +5,7 @@ import Icon from '../common/Icon';
 import { useTheme } from '../../context/ThemeContext';
 import useDismiss from '../../hooks/useDismiss';
 import { LANGUAGES, useI18n } from '../../i18n';
+import { Alert } from '../common/ui';
 
 export const THEME_OPTIONS = [
   { value: 'light', icon: 'sun' },
@@ -129,6 +130,26 @@ export function LanguageMenu() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Shown when a logged-in user's language choice could not be saved to the account. The
+ * interface already uses the new language on this device; nothing claims it was saved.
+ */
+export function LanguageSaveNotice() {
+  const { t, saveState, retrySave, dismissSave } = useI18n();
+  if (saveState !== 'failed') return null;
+  return (
+    <div className="container lang-save-notice" data-testid="lang-save-failed">
+      <Alert
+        tone="warning"
+        onClose={dismissSave}
+        action={<button type="button" className="btn btn-secondary btn-sm" onClick={retrySave}>{t('error.retry')}</button>}
+      >
+        {t('lang.saveFailed')}
+      </Alert>
     </div>
   );
 }

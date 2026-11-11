@@ -14,7 +14,7 @@ async function readJson(response) {
 }
 
 const ForgotPassword = ({ onSwitchToLogin }) => {
-  const { t, tm, te } = useI18n();
+  const { t, tm, te, lang } = useI18n();
   const [step, setStep] = useState('request');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -50,7 +50,7 @@ const ForgotPassword = ({ onSwitchToLogin }) => {
   };
 
   const requestCode = run(async () => {
-    const data = await post('password_reset_request.php', { email });
+    const data = await post('password_reset_request.php', { email, language: lang });
     setInfo(tm(data.message));
     setStep('confirm');
   });

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Header from '../components/navigation/Header';
 import Footer from '../components/navigation/Footer';
+import { LanguageSaveNotice } from '../components/navigation/Controls';
 import { useLocation } from '../lib/router';
 import { useT } from '../i18n';
 
@@ -26,6 +27,7 @@ export default function SiteLayout({ children, footer = true, wide = false }) {
     <div className={`site ${wide ? 'site-wide' : ''}`}>
       <a href="#main" className="skip-link">{t('nav.skip')}</a>
       <Header />
+      <LanguageSaveNotice />
       <main id="main" ref={mainRef} tabIndex={-1} className="site-main">
         {children}
       </main>

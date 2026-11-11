@@ -61,6 +61,15 @@ for (const [id, [name, blurb]] of Object.entries(CATS)) {
 const es = {
   ...generated,
   'meta.tagline': 'Todas las herramientas PDF que necesitas, en un solo lugar',
+  'meta.description': 'Fileaholic: une, divide, comprime, convierte, firma y edita archivos PDF en línea, de forma rápida, sencilla y segura.',
+  'meta.desc.tools': 'Explora todas las herramientas PDF de Fileaholic: unir, dividir, comprimir, convertir, editar, firmar y proteger PDF en línea.',
+  'meta.desc.login': 'Inicia sesión en Fileaholic para tener tus archivos procesados, tu historial y tus ajustes en un solo lugar.',
+  'meta.desc.register': 'Crea una cuenta gratuita de Fileaholic para guardar tus archivos, seguir tu historial y usar todas las herramientas PDF.',
+  'meta.desc.verify': 'Introduce el código de 6 dígitos que te enviamos por correo para verificar tu cuenta de Fileaholic.',
+  'meta.desc.reset': 'Restablece tu contraseña de Fileaholic con un código de un solo uso enviado a tu correo electrónico.',
+  'meta.desc.dashboard': 'Tu panel de Fileaholic: archivos, historial de procesamiento, notificaciones y ajustes de la cuenta.',
+  'meta.desc.admin': 'Administración de Fileaholic: usuarios, estadísticas de uso, notificaciones y registro de auditoría.',
+  'meta.desc.notFound': 'Esta página no existe en Fileaholic. Explora todas las herramientas PDF o vuelve a la página de inicio.',
 
   'common.loading': 'Cargando…',
   'common.redirecting': 'Redirigiendo…',
@@ -132,6 +141,7 @@ const es = {
   'lang.label': 'Idioma',
   'lang.current': 'Idioma: {language}',
   'lang.choose': 'Elegir idioma',
+  'lang.saveFailed': 'El idioma se cambió en este dispositivo, pero no se pudo guardar en tu cuenta.',
 
   'footer.tagline': 'Herramientas PDF en línea para quienes trabajan mucho con documentos.',
   'footer.allTools': 'Todas las herramientas',
@@ -970,6 +980,8 @@ const es = {
   'errc.google_account_conflict': 'Este correo electrónico está vinculado a otra cuenta de Google.',
   'errc.self_action_forbidden': 'No puedes hacer este cambio en tu propia cuenta.',
   'errc.target_user_disabled': 'Esta cuenta de usuario está desactivada.',
+  'errc.language_invalid': 'Este idioma no es compatible.',
+  'errc.preference_not_saved': 'No se pudo guardar tu preferencia en este momento. Inténtalo de nuevo más tarde.',
   'errc.rate_limited': 'Demasiados intentos. Inténtalo de nuevo más tarde.',
   'errc.job_limit_hourly': 'Has alcanzado el límite de {limit} archivos por hora. Inténtalo de nuevo en {minutes} min.',
   'errc.job_limit_concurrent': 'Ya tienes {limit} archivos en proceso. Espera a que terminen.',

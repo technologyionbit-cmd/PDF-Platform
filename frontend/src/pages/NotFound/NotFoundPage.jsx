@@ -9,7 +9,7 @@ import { toolText } from '../../i18n/tools';
 /** 404 page (also used as 403 for non-admins opening /admin). */
 export default function NotFoundPage({ forbidden = false }) {
   const t = useT();
-  useDocumentTitle(forbidden ? t('notFound.forbiddenTitle') : t('notFound.title'));
+  useDocumentTitle(forbidden ? t('notFound.forbiddenTitle') : t('notFound.title'), t('meta.desc.notFound'));
   return (
     <div className="container status-page">
       <SpotArt name={forbidden ? 'locked' : 'lost'} size={200} />

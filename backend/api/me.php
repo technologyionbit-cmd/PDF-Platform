@@ -9,6 +9,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 
 try {
     $user = requireUser($pdo);
+    $user['preferred_language'] = fh_user_language($pdo, (int)$user['id']);
     respondJson(true, "User authenticated.", ["user" => fh_public_user($user)], 200);
 } catch (PDOException $e) {
     error_log("Session validation error: " . $e->getMessage());

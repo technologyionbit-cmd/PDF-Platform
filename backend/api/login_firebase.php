@@ -28,6 +28,8 @@ $idToken = is_array($data) ? (string)($data['idToken'] ?? '') : '';
 if ($idToken === '' || strlen($idToken) > 8192) {
     respondJson(false, "idToken is required.", null, 400);
 }
+// Interface language of the page; saved only when this sign-in creates the account.
+$requestLanguage = fh_request_language(is_array($data) ? $data : []);
 
 try {
     $claims = fh_verify_firebase_id_token($idToken, $projectId);
@@ -75,6 +77,10 @@ try {
                 ':uid' => $uid,
             ]);
             $user = ['id' => (int)$pdo->lastInsertId(), 'name' => $name, 'email' => $email, 'role' => 'user', 'is_active' => 1];
+            // A new account starts with the language its owner signed up in.
+            if ($requestLanguage !== null) {
+                fh_set_user_language($pdo, (int)$user['id'], $requestLanguage);
+            }
         }
     }
 
@@ -83,6 +89,8 @@ try {
     }
 
     fh_start_session($pdo, (int)$user['id']);
+    // Existing accounts keep their saved language (or none); the device never overwrites it.
+    $user['preferred_language'] = fh_user_language($pdo, (int)$user['id']);
     respondJson(true, "Login successful.", ["user" => fh_public_user($user)], 200);
 } catch (PDOException $e) {
     error_log("Firebase login error: " . $e->getMessage());

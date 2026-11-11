@@ -167,7 +167,10 @@ function requireAdmin($pdo)
     return $user;
 }
 
-/** Public user fields returned to the frontend. */
+/**
+ * Public user fields returned to the frontend.
+ * preferred_language is null when the account never chose one (or before the migration).
+ */
 function fh_public_user(array $user): array
 {
     return [
@@ -175,5 +178,6 @@ function fh_public_user(array $user): array
         'name' => $user['name'],
         'email' => $user['email'],
         'role' => $user['role'],
+        'preferred_language' => fh_valid_language($user['preferred_language'] ?? null),
     ];
 }

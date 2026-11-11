@@ -9,7 +9,7 @@ import { toolText } from '../../i18n/tools';
 
 export default function LoginPage() {
   const t = useT();
-  useDocumentTitle(t('nav.login'));
+  useDocumentTitle(t('nav.login'), t('meta.desc.login'));
   const { setUser } = useAuth();
   const navigate = useNavigate();
   const params = useSearchParams();

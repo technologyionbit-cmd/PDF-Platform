@@ -21,6 +21,15 @@ const en = {
   ...generated,
 
   'meta.tagline': 'Every PDF tool you need, in one place',
+  'meta.description': 'Fileaholic: merge, split, compress, convert, sign and edit PDF files online – fast, simple and secure.',
+  'meta.desc.tools': 'Browse every Fileaholic PDF tool: merge, split, compress, convert, edit, sign and protect PDF files online.',
+  'meta.desc.login': 'Log in to Fileaholic to keep your processed PDF files, history and settings in one place.',
+  'meta.desc.register': 'Create a free Fileaholic account to save your files, follow your history and use every PDF tool.',
+  'meta.desc.verify': 'Enter the 6-digit code we e-mailed you to verify your Fileaholic account.',
+  'meta.desc.reset': 'Reset your Fileaholic password with a one-time code sent to your e-mail address.',
+  'meta.desc.dashboard': 'Your Fileaholic dashboard: files, processing history, notifications and account settings.',
+  'meta.desc.admin': 'Fileaholic administration: users, usage statistics, notifications and audit log.',
+  'meta.desc.notFound': 'This page does not exist on Fileaholic. Browse all PDF tools or go back to the home page.',
 
   // Common
   'common.loading': 'Loading…',
@@ -95,6 +104,7 @@ const en = {
   'lang.label': 'Language',
   'lang.current': 'Language: {language}',
   'lang.choose': 'Choose language',
+  'lang.saveFailed': 'The language was changed on this device, but it could not be saved to your account.',
 
   'footer.tagline': 'Online PDF tools for people who get a lot done with documents.',
   'footer.allTools': 'All tools',
@@ -721,6 +731,8 @@ const en = {
   'errc.google_account_conflict': 'This email is linked to a different Google account.',
   'errc.self_action_forbidden': 'You cannot make this change to your own account.',
   'errc.target_user_disabled': 'This user account is disabled.',
+  'errc.language_invalid': 'This language is not supported.',
+  'errc.preference_not_saved': 'Your preference could not be saved right now. Please try again later.',
   'errc.rate_limited': 'Too many attempts. Please try again later.',
   'errc.job_limit_hourly': 'You have reached the limit of {limit} files per hour. Please try again in {minutes} min.',
   'errc.job_limit_concurrent': 'You already have {limit} files processing. Please wait until they finish.',

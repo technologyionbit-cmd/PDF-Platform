@@ -477,7 +477,7 @@ export default function AdminPage({ section = 'overview' }) {
   const t = useT();
   const { user } = useAuth();
   const titleKey = SECTIONS[section];
-  useDocumentTitle(titleKey ? t(titleKey) : t('nav.adminPanel'));
+  useDocumentTitle(titleKey ? t(titleKey) : t('nav.adminPanel'), t('meta.desc.admin'));
   if (!titleKey) return <NotFoundPage />;
   const nav = [
     { to: '/admin', label: t('dash.overview'), icon: 'grid', end: true },

@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
     verification_attempts INT UNSIGNED NOT NULL DEFAULT 0,
     verification_sent_at DATETIME NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
+    -- Interface / e-mail language chosen by the user; NULL = never chosen (Task 4 Phase 2).
+    preferred_language ENUM('en','ar','fr','es') NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

@@ -36,8 +36,9 @@ function fh_app_name(): string
 }
 
 /** Send a message. Returns true when it was handed to the transport. Never throws. */
-function fh_send_mail(string $toEmail, string $toName, string $subject, string $html, string $text): bool
+function fh_send_mail(string $toEmail, string $toName, string $subject, string $html, string $text, string $lang = FH_DEFAULT_LANGUAGE): bool
 {
+    $lang = fh_valid_language($lang) ?? FH_DEFAULT_LANGUAGE;
     $transport = fh_mail_transport();
 
     if ($transport === 'disabled') {
@@ -47,7 +48,7 @@ function fh_send_mail(string $toEmail, string $toName, string $subject, string $
 
     if ($transport === 'log') {
         try {
-            $entry = sprintf("==== %s\nTo: %s <%s>\nSubject: %s\n\n%s\n\n", date('c'), $toName, $toEmail, $subject, $text);
+            $entry = sprintf("==== %s\nTo: %s <%s>\nSubject: %s\nLanguage: %s\n\n%s\n\n", date('c'), $toName, $toEmail, $subject, $lang, $text);
             return file_put_contents(fh_storage_dir('logs') . '/mail.log', $entry, FILE_APPEND | LOCK_EX) !== false;
         } catch (Throwable $e) {
             error_log('[fileaholic] mail log failed: ' . $e->getMessage());
@@ -82,7 +83,9 @@ function fh_send_mail(string $toEmail, string $toName, string $subject, string $
         } elseif ($secure === 'tls' || ($secure === '' && $port === 587)) {
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         }
-        $mail->CharSet = 'UTF-8';
+        // UTF-8 throughout; fh_code_email() keeps HTML lines short so 8bit stays within RFC 5322 line limits.
+        $mail->CharSet = PHPMailer::CHARSET_UTF8;
+        $mail->addCustomHeader('Content-Language', $lang);
         $mail->setFrom((string)fh_env('SMTP_FROM_EMAIL', 'noreply@example.com'), (string)fh_env('SMTP_FROM_NAME', fh_app_name()));
         $mail->addAddress($toEmail, $toName);
         $mail->isHTML(true);
@@ -100,29 +103,142 @@ function fh_send_mail(string $toEmail, string $toName, string $subject, string $
     }
 }
 
-function fh_code_email(string $toName, string $intro, string $code, int $minutes): array
+/**
+ * E-mail texts for one language (resources/mail/<lang>.php), English for missing keys.
+ * @return array<string, string|array<string,string>>
+ */
+function fh_mail_strings(string $lang): array
 {
-    $app = htmlspecialchars(fh_app_name(), ENT_QUOTES, 'UTF-8');
-    $safeName = htmlspecialchars($toName, ENT_QUOTES, 'UTF-8');
-    $safeIntro = htmlspecialchars($intro, ENT_QUOTES, 'UTF-8');
-    $html = "<p>Hi {$safeName},</p><p>{$safeIntro}</p>"
-        . "<p style=\"font-size:28px;letter-spacing:5px;font-weight:bold\">{$code}</p>"
-        . "<p>This code expires in {$minutes} minutes. If you did not request it, you can ignore this e-mail.</p>"
-        . "<p>{$app}</p>";
-    $text = "Hi {$toName},\n\n{$intro}\n\nCode: {$code}\n\nThis code expires in {$minutes} minutes. If you did not request it, ignore this e-mail.\n\n" . fh_app_name();
-    return [$html, $text];
+    static $cache = [];
+    $lang = fh_valid_language($lang) ?? FH_DEFAULT_LANGUAGE;
+    if (!isset($cache[$lang])) {
+        $dir = FH_BACKEND_DIR . '/resources/mail/';
+        $en = require $dir . 'en.php';
+        $own = $lang === 'en' ? [] : (is_file($dir . $lang . '.php') ? require $dir . $lang . '.php' : []);
+        $cache[$lang] = array_merge($en, is_array($own) ? $own : []);
+    }
+    return $cache[$lang];
 }
 
-function sendVerificationEmail($toEmail, $toName, $verificationCode)
+/** CLDR plural category for an integer (the forms the four interface languages use). */
+function fh_plural_form(string $lang, int $n): string
+{
+    $n = abs($n);
+    switch ($lang) {
+        case 'ar':
+            $mod = $n % 100;
+            if ($n === 0) return 'zero';
+            if ($n === 1) return 'one';
+            if ($n === 2) return 'two';
+            if ($mod >= 3 && $mod <= 10) return 'few';
+            if ($mod >= 11) return 'many';
+            return 'other';
+        case 'fr':
+            return $n <= 1 ? 'one' : 'other';
+        default: // en, es
+            return $n === 1 ? 'one' : 'other';
+    }
+}
+
+/** One e-mail text with {placeholders} filled in (values are NOT escaped here). */
+function fh_mail_text(string $lang, string $key, array $vars = []): string
+{
+    $strings = fh_mail_strings($lang);
+    $value = $strings[$key] ?? $key;
+    if (is_array($value)) {
+        $value = $value[fh_plural_form($lang, (int)($vars['minutes'] ?? 0))] ?? $value['other'] ?? '';
+    }
+    return preg_replace_callback('/\{(\w+)\}/', static fn($m) => array_key_exists($m[1], $vars) ? (string)$vars[$m[1]] : $m[0], (string)$value);
+}
+
+/**
+ * HTML + plain-text body for a one-time-code e-mail.
+ * $kind: 'verify' | 'reset'. Arabic is laid out right-to-left; the code is always
+ * an isolated left-to-right block so its digits never reorder.
+ *
+ * @return array{0:string,1:string,2:string} [subject, html, text]
+ */
+function fh_code_email(string $lang, string $kind, string $toName, string $code, int $minutes): array
+{
+    $lang = fh_valid_language($lang) ?? FH_DEFAULT_LANGUAGE;
+    $dir = fh_language_dir($lang);
+    $align = $dir === 'rtl' ? 'right' : 'left';
+    $appName = fh_app_name();
+    $code = preg_replace('/\D/', '', $code); // codes are digits only; nothing else may reach the HTML
+    $vars = ['app' => $appName, 'minutes' => $minutes];
+
+    $subject = fh_mail_text($lang, "{$kind}.subject", $vars);
+    $greetingText = fh_mail_text($lang, 'greeting', ['name' => $toName] + $vars);
+    $lines = [
+        'heading' => fh_mail_text($lang, "{$kind}.heading", $vars),
+        'intro' => fh_mail_text($lang, "{$kind}.intro", $vars),
+        'expires' => fh_mail_text($lang, 'expires', $vars),
+        'ignore' => fh_mail_text($lang, 'ignore', $vars),
+        'never_share' => fh_mail_text($lang, 'never_share', $vars),
+        'signature' => fh_mail_text($lang, 'signature', $vars),
+    ];
+
+    $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+    // The name is user input: escape it on its own, then place it in the escaped template.
+    $greetingHtml = str_replace(
+        $e('{name}'),
+        '<bdi>' . $e($toName) . '</bdi>',
+        $e(fh_mail_text($lang, 'greeting', ['name' => '{name}'] + $vars))
+    );
+    $font = $lang === 'ar'
+        // Same sans-serif Arabic style as the website; mail clients rarely load web fonts,
+        // so Segoe UI / Tahoma (both with Arabic glyphs) are the practical fallbacks.
+        ? "'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif"
+        : "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    $p = "margin:0 0 16px;font-size:16px;line-height:1.6;color:#1f2433;text-align:{$align}";
+    $small = "margin:0 0 12px;font-size:14px;line-height:1.6;color:#5b6275;text-align:{$align}";
+
+    $html = '<!DOCTYPE html>'
+        . "\n" . '<html lang="' . $lang . '" dir="' . $dir . '">'
+        . "\n" . '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . "\n" . '<title>' . $e($subject) . '</title></head>'
+        . "\n" . '<body dir="' . $dir . '" style="margin:0;padding:0;background:#f4f5fb">'
+        . "\n" . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5fb">'
+        . "\n" . '<tr><td align="center" style="padding:24px 12px">'
+        . "\n" . '<table role="presentation" dir="' . $dir . '" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;font-family:' . $font . ';direction:' . $dir . '">'
+        . "\n" . '<tr><td style="padding:28px 28px 8px;text-align:' . $align . '">'
+        . "\n" . '<p style="margin:0 0 20px;font-size:20px;font-weight:bold;color:#4a3aff;text-align:' . $align . '" dir="ltr">' . $e($appName) . '</p>'
+        . "\n" . '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:#1f2433;text-align:' . $align . '">' . $e($lines['heading']) . '</h1>'
+        . "\n" . '<p style="' . $p . '">' . $greetingHtml . '</p>'
+        . "\n" . '<p style="' . $p . '">' . $e($lines['intro']) . '</p>'
+        . "\n" . '</td></tr>'
+        . "\n" . '<tr><td align="center" style="padding:0 28px 8px">'
+        . "\n" . '<p dir="ltr" lang="en" class="fh-code" style="direction:ltr;unicode-bidi:isolate;text-align:center;margin:0 0 20px;padding:14px 8px;border-radius:10px;background:#efedff;color:#1f2433;font-family:Consolas,Menlo,monospace;font-size:30px;font-weight:bold;letter-spacing:6px">'
+        . $code . '</p>'
+        . "\n" . '</td></tr>'
+        . "\n" . '<tr><td style="padding:0 28px 24px;text-align:' . $align . '">'
+        . "\n" . '<p style="' . $p . '">' . $e($lines['expires']) . '</p>'
+        . "\n" . '<p style="' . $small . '">' . $e($lines['ignore']) . ' ' . $e($lines['never_share']) . '</p>'
+        . "\n" . '<p style="' . $small . '">' . $e($lines['signature']) . '</p>'
+        . "\n" . '</td></tr></table>'
+        . "\n" . '</td></tr></table></body></html>';
+
+    $text = $greetingText . "\n\n"
+        . $lines['intro'] . "\n\n"
+        . fh_mail_text($lang, 'code_line', ['code' => $code] + $vars) . "\n\n"
+        . $lines['expires'] . "\n"
+        . $lines['ignore'] . ' ' . $lines['never_share'] . "\n\n"
+        . $lines['signature'];
+
+    return [$subject, $html, $text];
+}
+
+/** $lang: from fh_mail_language() (account, then request, then Accept-Language, then English). */
+function sendVerificationEmail($toEmail, $toName, $verificationCode, string $lang = FH_DEFAULT_LANGUAGE)
 {
     $minutes = fh_env_int('VERIFICATION_CODE_TTL_MINUTES', 10);
-    [$html, $text] = fh_code_email((string)$toName, 'Use this code to verify your e-mail address:', (string)$verificationCode, $minutes);
-    return fh_send_mail((string)$toEmail, (string)$toName, 'Verify your e-mail address', $html, $text);
+    [$subject, $html, $text] = fh_code_email($lang, 'verify', (string)$toName, (string)$verificationCode, $minutes);
+    return fh_send_mail((string)$toEmail, (string)$toName, $subject, $html, $text, $lang);
 }
 
-function sendPasswordResetEmail(string $toEmail, string $toName, string $code): bool
+function sendPasswordResetEmail(string $toEmail, string $toName, string $code, string $lang = FH_DEFAULT_LANGUAGE): bool
 {
     $minutes = fh_env_int('PASSWORD_RESET_TTL_MINUTES', 15);
-    [$html, $text] = fh_code_email($toName, 'Use this code to reset your password:', $code, $minutes);
-    return fh_send_mail($toEmail, $toName, 'Reset your password', $html, $text);
+    [$subject, $html, $text] = fh_code_email($lang, 'reset', $toName, $code, $minutes);
+    return fh_send_mail($toEmail, $toName, $subject, $html, $text, $lang);
 }

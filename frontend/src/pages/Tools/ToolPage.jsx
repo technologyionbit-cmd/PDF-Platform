@@ -42,7 +42,7 @@ export default function ToolPage({ toolId }) {
   const tool = getTool(toolId);
   const { t, tm } = useI18n();
   const toolName = toolText(t, tool, 'name');
-  useDocumentTitle(toolName);
+  useDocumentTitle(toolName, toolText(t, tool, 'description'));
   const { user, status: authStatus } = useAuth();
   const navigate = useNavigate();
 

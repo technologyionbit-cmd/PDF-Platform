@@ -19,7 +19,7 @@ async function readJson(response) {
  * unverified user tries to log in).
  */
 const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }) => {
-  const { t, tm, te } = useI18n();
+  const { t, tm, te, lang } = useI18n();
   const friendly = (err) => (err?.message === 'Failed to fetch' ? t('error.network') : te(err) || t('error.generic'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState(initialVerificationEmail);
@@ -44,7 +44,7 @@ const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }
     setSuccessMsg('');
     setLoading(true);
     try {
-      const { response, data } = await post('register.php', { name, email, password });
+      const { response, data } = await post('register.php', { name, email, password, language: lang });
       if (!response.ok || !data.success) {
         throw Object.assign(new Error(data.message || 'Registration failed.'), { data });
       }
@@ -86,7 +86,7 @@ const Register = ({ onSwitchToLogin, onVerified, initialVerificationEmail = '' }
     setSuccessMsg('');
     setLoading(true);
     try {
-      const { response, data } = await post('resend_verification.php', { email });
+      const { response, data } = await post('resend_verification.php', { email, language: lang });
       if (!response.ok || !data.success) {
         throw Object.assign(new Error(data.message || 'Failed to resend code.'), { data });
       }

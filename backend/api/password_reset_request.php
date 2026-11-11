@@ -17,6 +17,9 @@ $email = strtolower(trim((string)($_POST['email'] ?? '')));
 if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     respondJson(false, "A valid email address is required.", null, 400);
 }
+// Page language: used for the e-mail only when the account has no saved language.
+// Validated before the account lookup, so the answer never depends on whether the account exists.
+$requestLanguage = fh_request_language();
 
 fh_rate_limit($pdo, 'reset_req_ip', fh_client_ip(), fh_env_int('RESET_MAX_PER_IP_HOUR', 10), 3600);
 fh_rate_limit($pdo, 'reset_req_email', $email, fh_env_int('RESET_MAX_PER_EMAIL_HOUR', 3), 3600);
@@ -40,7 +43,8 @@ try {
     $pdo->prepare("INSERT INTO password_resets (user_id, code_hash, expires_at, attempts, requested_ip) VALUES (?, ?, ?, 0, ?)")
         ->execute([$user['id'], password_hash($code, PASSWORD_DEFAULT), $expiresAt, substr(fh_client_ip(), 0, 45)]);
 
-    if (!sendPasswordResetEmail($email, (string)$user['name'], $code)) {
+    $mailLanguage = fh_mail_language(fh_user_language($pdo, (int)$user['id']), $requestLanguage);
+    if (!sendPasswordResetEmail($email, (string)$user['name'], $code, $mailLanguage)) {
         error_log('[fileaholic] password reset mail could not be sent for user ' . $user['id']);
     }
 

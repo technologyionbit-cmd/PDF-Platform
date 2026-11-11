@@ -166,6 +166,12 @@ function MobileMenu({ open, onClose, user, isAdmin, onLogout, returnFocusRef }) 
         </button>
       </div>
       <div className="mobile-menu-body">
+        {/* First in the menu: reachable without scrolling on small phones, in every language,
+            whatever the height of the account footer below. */}
+        <div className="mobile-menu-lang" data-testid="mobile-lang">
+          <span className="field-label" aria-hidden="true">{t('lang.label')}</span>
+          <LanguageSelect />
+        </div>
         <Link to="/tools" className="mobile-menu-primary" onClick={onClose}>
           <Icon name="grid" size={20} /> {t('nav.allTools', { count: TOOL_COUNT })} <Icon name="arrow-right" size={18} className="push-end" />
         </Link>
@@ -196,10 +202,6 @@ function MobileMenu({ open, onClose, user, isAdmin, onLogout, returnFocusRef }) 
         </ul>
         <div className="mobile-menu-section">
           <ThemeSegmented name="theme-mobile" />
-          <div className="field">
-            <span className="field-label">{t('lang.label')}</span>
-            <LanguageSelect />
-          </div>
         </div>
       </div>
       <div className="mobile-menu-footer">

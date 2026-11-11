@@ -14,6 +14,9 @@ $email = strtolower(trim((string)($_POST['email'] ?? '')));
 if ($email === '') {
     respondJson(false, "Email is required.", null, 400);
 }
+// Page language: used for the e-mail only when the account has no saved language.
+// Validated before the account lookup, so the answer never depends on whether the account exists.
+$requestLanguage = fh_request_language();
 
 fh_rate_limit($pdo, 'resend_ip', fh_client_ip(), fh_env_int('RESEND_MAX_PER_IP_HOUR', 10), 3600);
 fh_rate_limit($pdo, 'resend_email', $email, fh_env_int('RESEND_MAX_PER_EMAIL_HOUR', 5), 3600);
@@ -47,7 +50,8 @@ try {
         ':id' => $user['id'],
     ]);
 
-    if (!sendVerificationEmail($email, $user['name'], $verificationCode)) {
+    $mailLanguage = fh_mail_language(fh_user_language($pdo, (int)$user['id']), $requestLanguage);
+    if (!sendVerificationEmail($email, $user['name'], $verificationCode, $mailLanguage)) {
         respondJson(false, "The verification email could not be sent right now. Please try again later.", ["email_sent" => false], 503);
     }
 

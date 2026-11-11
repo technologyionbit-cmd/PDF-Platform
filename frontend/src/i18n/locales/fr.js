@@ -60,6 +60,15 @@ for (const [id, [name, blurb]] of Object.entries(CATS)) {
 const fr = {
   ...generated,
   'meta.tagline': 'Tous les outils PDF dont vous avez besoin, au même endroit',
+  'meta.description': 'Fileaholic : fusionnez, divisez, compressez, convertissez, signez et modifiez vos PDF en ligne – rapide, simple et sécurisé.',
+  'meta.desc.tools': 'Découvrez tous les outils PDF de Fileaholic : fusionner, diviser, compresser, convertir, modifier, signer et protéger vos PDF en ligne.',
+  'meta.desc.login': 'Connectez-vous à Fileaholic pour retrouver vos fichiers traités, votre historique et vos réglages au même endroit.',
+  'meta.desc.register': 'Créez un compte Fileaholic gratuit pour enregistrer vos fichiers, suivre votre historique et utiliser tous les outils PDF.',
+  'meta.desc.verify': 'Saisissez le code à 6 chiffres reçu par e-mail pour vérifier votre compte Fileaholic.',
+  'meta.desc.reset': 'Réinitialisez votre mot de passe Fileaholic grâce à un code à usage unique envoyé par e-mail.',
+  'meta.desc.dashboard': 'Votre tableau de bord Fileaholic : fichiers, historique des traitements, notifications et réglages du compte.',
+  'meta.desc.admin': 'Administration de Fileaholic : utilisateurs, statistiques d’utilisation, notifications et journal d’audit.',
+  'meta.desc.notFound': 'Cette page n’existe pas sur Fileaholic. Parcourez tous les outils PDF ou revenez à l’accueil.',
 
   'common.loading': 'Chargement…',
   'common.redirecting': 'Redirection…',
@@ -131,6 +140,7 @@ const fr = {
   'lang.label': 'Langue',
   'lang.current': 'Langue : {language}',
   'lang.choose': 'Choisir la langue',
+  'lang.saveFailed': 'La langue a été changée sur cet appareil, mais elle n’a pas pu être enregistrée dans votre compte.',
 
   'footer.tagline': 'Des outils PDF en ligne pour celles et ceux qui abattent beaucoup de travail sur leurs documents.',
   'footer.allTools': 'Tous les outils',
@@ -969,6 +979,8 @@ const fr = {
   'errc.google_account_conflict': 'Cette adresse e-mail est associée à un autre compte Google.',
   'errc.self_action_forbidden': 'Vous ne pouvez pas effectuer cette modification sur votre propre compte.',
   'errc.target_user_disabled': 'Ce compte utilisateur est désactivé.',
+  'errc.language_invalid': 'Cette langue n’est pas prise en charge.',
+  'errc.preference_not_saved': 'Votre préférence n’a pas pu être enregistrée pour le moment. Veuillez réessayer plus tard.',
   'errc.rate_limited': 'Trop de tentatives. Veuillez réessayer plus tard.',
   'errc.job_limit_hourly': 'Vous avez atteint la limite de {limit} fichiers par heure. Réessayez dans {minutes} min.',
   'errc.job_limit_concurrent': 'Vous avez déjà {limit} fichiers en cours de traitement. Attendez qu’ils soient terminés.',

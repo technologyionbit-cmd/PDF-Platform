@@ -151,13 +151,47 @@ Languages: English (`en`, default), Arabic (`ar`, RTL), French (`fr`), Spanish
   and uppercase transforms are disabled for `:lang(ar)`, and heading line-height is
   increased.
 
+**Language preference on the account (Task 4 Phase 2): account first**
+
+The account's saved language (`users.preferred_language`: `en`, `ar`, `fr`, `es` or
+NULL) wins over the device. Rules, in `i18n/index.jsx` and `context/AuthContext.jsx`:
+
+| Situation | Result |
+|---|---|
+| Login (password or Google) and the account has a saved language | The interface switches to it. The device choice never overwrites the account. `fh-lang` on this device is updated so the next visit starts in it. |
+| Login and the account has no saved language (NULL, e.g. every pre-Phase-2 account) | The device choice, else the browser language, else English. Nothing is written to the account. |
+| The user picks a language while logged in (header menu, mobile menu, Account settings) | Applied at once, stored on the device, and `POST /api/user_preferences.php` saves it on the account. |
+| That save fails (offline, server error, rate limit) | The interface keeps the new language on this device. A warning ("…could not be saved to your account") with **Retry** and **Dismiss** is shown under the header (`role="status"`). Nothing reports it as saved. On the next session restore the account language applies again. |
+| Another device / browser | Login restores the account language. |
+| Reload with a live session | `/me.php` returns the account language. Returning signed-in visitors (non-secret `fh-session-hint` in localStorage) get no first paint until the session and the language chunk are ready, at most 3 s, so the old device language never flashes. Anonymous visitors are not delayed. |
+| Logout | The interface keeps its current language on this device. |
+| Sign-up | The page language is sent with `register.php` (and with `login_firebase.php`, used only when that Google sign-in creates the account) and saved as the account language. |
+
+- `setLanguage(code)` is an explicit choice (device + account). `applyAccountLanguage(code)`
+  applies the account value (device only, never saved back). It runs once per signed-in
+  user, so a later `/me.php` refresh cannot undo a choice whose save is still in flight.
+- `saveState` (`idle | saving | saved | failed`) reflects the server's answer. Only
+  the latest choice counts when several saves overlap.
+- Verification, resend and reset requests also send `language`. The server uses it for
+  the e-mail only when the account has no saved language (see `docs/INTEGRATIONS.md` §4).
+
+**Page metadata**
+
+`hooks/useDocumentTitle.js` (`useDocumentTitle(title, description)`) sets, in the active
+language, `document.title`, `<meta name="description">`, `og:title`, `og:description`,
+`og:locale` (`en_US`, `ar_AR`, `fr_FR`, `es_ES`), `twitter:title` and
+`twitter:description`. Every route passes a description (`meta.description`,
+`meta.desc.*`, and each tool's own translated description).
+
 **Known limitations**
 
 - Rare backend messages that are not in the `msg:` catalogue are shown in English.
 - Notification text written by an administrator is shown as written.
-- The static `<meta name="description">` and Open Graph tags in `index.html` are
-  English. The SPA has no server-side rendering, so crawlers see English.
-- Email templates sent by the backend are English (backend unchanged in Task 3).
+- **Localised link previews are not guaranteed.** The metadata above is updated by
+  JavaScript after the page loads. Search-engine crawlers that run JavaScript may see
+  it. Most link-preview bots (social networks, chat apps) read only the static HTML, so
+  they show the English fallback tags kept in `index.html`. Guaranteed localised
+  previews need pre-rendering or per-language URLs (not part of this task).
 
 ## Server capabilities, limits and error codes (Task 4)
 

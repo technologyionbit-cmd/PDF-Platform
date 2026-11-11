@@ -12,6 +12,8 @@ require_once __DIR__ . "/../config/mail.php";
 $name = trim((string)($_POST['name'] ?? ''));
 $email = strtolower(trim((string)($_POST['email'] ?? '')));
 $password = (string)($_POST['password'] ?? '');
+// Interface language the user signed up in (optional; validated, stored on the account).
+$language = fh_request_language();
 
 if ($name === '' || $email === '' || $password === '') {
     respondJson(false, "Name, email, and password are required.", null, 400);
@@ -50,9 +52,12 @@ try {
         ':vcode' => password_hash($verificationCode, PASSWORD_DEFAULT),
         ':vexpires' => $expiresAt,
     ]);
+    if ($language !== null) {
+        fh_set_user_language($pdo, (int)$pdo->lastInsertId(), $language);
+    }
 
     // Mail failures never block or fail registration; the user can resend the code.
-    $sent = sendVerificationEmail($email, $name, $verificationCode);
+    $sent = sendVerificationEmail($email, $name, $verificationCode, fh_mail_language($language));
 
     $message = $sent
         ? "Registration successful. Please check your email for the verification code."

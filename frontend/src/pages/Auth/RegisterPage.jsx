@@ -9,7 +9,7 @@ export default function RegisterPage({ verify = false }) {
   const t = useT();
   const params = useSearchParams();
   const email = verify ? params.get('email') || '' : '';
-  useDocumentTitle(email ? t('auth.verify.title') : t('nav.signup'));
+  useDocumentTitle(email ? t('auth.verify.title') : t('nav.signup'), email ? t('meta.desc.verify') : t('meta.desc.register'));
   const navigate = useNavigate();
   const nextParam = params.get('next');
   const keep = nextParam ? `?next=${encodeURIComponent(safeNextPath(nextParam))}` : '';

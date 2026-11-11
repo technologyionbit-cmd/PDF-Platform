@@ -223,6 +223,10 @@ Production checklist:
   only). Requests also run it opportunistically at most every 10 minutes.
 - After upgrading to Task 4, run `php backend/bin/migrate.php` once (adds
   `files.expires_at` and `processing_rejections`; existing files are kept).
+  Task 4 Phase 2 adds `users.preferred_language` (`ENUM('en','ar','fr','es')`, NULL for
+  every existing account; no data is rewritten). Until the migration has run, sign-up,
+  login and e-mails keep working without a saved language, and saving a language
+  answers 503 `server_misconfigured`.
 - Request timeouts (Task 4): long jobs run inside the upload request. Keep the
   web server / proxy / FastCGI timeout above
   `GHOSTSCRIPT_TIMEOUT_SECONDS + 15` (default 75 s) and above

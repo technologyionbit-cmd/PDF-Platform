@@ -15,7 +15,7 @@ async function readJson(response) {
 }
 
 const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVerification, notice }) => {
-  const { t, te } = useI18n();
+  const { t, te, lang } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -56,7 +56,8 @@ const Login = ({ onLoginSuccess, onSwitchToRegister, onForgotPassword, onNeedsVe
       const response = await apiFetch(`${API_BASE}/login_firebase.php`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
+        // The page language is stored only if this sign-in creates the account.
+        body: JSON.stringify({ idToken, language: lang }),
       });
       const data = await readJson(response);
       if (!response.ok || !data.success) {

@@ -66,6 +66,15 @@ for (const [id, [name, blurb]] of Object.entries(CATS)) {
 const ar = {
   ...generated,
   'meta.tagline': 'كل أدوات PDF التي تحتاجها في مكان واحد',
+  'meta.description': 'Fileaholic: ادمج ملفات PDF وقسّمها واضغطها وحوّلها ووقّعها وحرّرها عبر الإنترنت، بسرعة وسهولة وأمان.',
+  'meta.desc.tools': 'تصفّح جميع أدوات PDF في Fileaholic: الدمج والتقسيم والضغط والتحويل والتحرير والتوقيع والحماية عبر الإنترنت.',
+  'meta.desc.login': 'سجّل الدخول إلى Fileaholic لتحتفظ بملفاتك المعالجة وسجلّك وإعداداتك في مكان واحد.',
+  'meta.desc.register': 'أنشئ حسابًا مجانيًا في Fileaholic لحفظ ملفاتك ومتابعة سجلّك واستخدام جميع أدوات PDF.',
+  'meta.desc.verify': 'أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى بريدك الإلكتروني لتأكيد حسابك في Fileaholic.',
+  'meta.desc.reset': 'أعد تعيين كلمة مرور Fileaholic برمز لمرة واحدة يُرسل إلى بريدك الإلكتروني.',
+  'meta.desc.dashboard': 'لوحة التحكم في Fileaholic: ملفاتك وسجلّ المعالجة والإشعارات وإعدادات الحساب.',
+  'meta.desc.admin': 'إدارة Fileaholic: المستخدمون وإحصاءات الاستخدام والإشعارات وسجلّ التدقيق.',
+  'meta.desc.notFound': 'هذه الصفحة غير موجودة في Fileaholic. تصفّح جميع أدوات PDF أو عُد إلى الصفحة الرئيسية.',
 
   'common.loading': 'جارٍ التحميل…',
   'common.redirecting': 'جارٍ التحويل…',
@@ -137,6 +146,7 @@ const ar = {
   'lang.label': 'اللغة',
   'lang.current': 'اللغة: {language}',
   'lang.choose': 'اختر اللغة',
+  'lang.saveFailed': 'تم تغيير اللغة على هذا الجهاز، لكن تعذّر حفظها في حسابك.',
 
   'footer.tagline': 'أدوات PDF عبر الإنترنت لمن ينجزون الكثير من العمل على المستندات.',
   'footer.allTools': 'كل الأدوات',
@@ -975,6 +985,8 @@ const ar = {
   'errc.google_account_conflict': 'هذا البريد الإلكتروني مرتبط بحساب Google آخر.',
   'errc.self_action_forbidden': 'لا يمكنك إجراء هذا التغيير على حسابك الخاص.',
   'errc.target_user_disabled': 'حساب المستخدم هذا معطّل.',
+  'errc.language_invalid': 'هذه اللغة غير مدعومة.',
+  'errc.preference_not_saved': 'تعذّر حفظ تفضيلك الآن. يُرجى المحاولة مرة أخرى لاحقًا.',
   'errc.rate_limited': 'محاولات كثيرة جدًا. يُرجى المحاولة لاحقًا.',
   'errc.job_limit_hourly': 'لقد بلغت الحد الأقصى وهو {limit} ملفًا في الساعة. حاول مرة أخرى بعد {minutes} دقيقة.',
   'errc.job_limit_concurrent': 'لديك بالفعل {limit} ملفات قيد المعالجة. يُرجى الانتظار حتى تنتهي.',

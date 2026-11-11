@@ -66,6 +66,19 @@ status used by code paths that raise the error explicitly.
 | `google_account_conflict` | 409 | This email is linked to a different Google account. |
 | `self_action_forbidden` | 400 | You cannot change your own account this way. |
 | `target_user_disabled` | 400 | Cannot send notification to a disabled user. |
+| `language_invalid` | 400 | This language is not supported. (Phase 2: `language` outside `en`, `ar`, `fr`, `es`; exact lower-case codes only) |
+| `preference_not_saved` | 503 | Your preference could not be saved right now. Please try again later. (Phase 2) |
+
+### `user_preferences.php` (Task 4 Phase 2)
+
+| Request | Response |
+|---|---|
+| `GET` (session required) | `{ "preferences": { "language": "fr" \| null } }` |
+| `POST` JSON `{ "language": "ar" }` | 200 with the value read back from the database; 400 `language_invalid` / `invalid_request`; 401 `auth_required`; 403 `origin_not_allowed` (untrusted Origin); 429 `rate_limited` (`PREFERENCES_MAX_PER_HOUR`, default 120); 503 `server_misconfigured` before the migration; 503 `preference_not_saved` |
+
+`login.php`, `login_firebase.php` and `me.php` include `user.preferred_language` (`null`
+when none is saved). `register.php`, `resend_verification.php`,
+`password_reset_request.php` and `login_firebase.php` accept an optional `language`.
 
 ## Rate limiting / quotas
 

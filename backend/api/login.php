@@ -51,6 +51,8 @@ try {
     }
 
     fh_start_session($pdo, (int)$user['id']);
+    // The saved account language wins at login (the frontend applies it).
+    $user['preferred_language'] = fh_user_language($pdo, (int)$user['id']);
 
     respondJson(true, "Login successful.", ["user" => fh_public_user($user)], 200);
 } catch (PDOException $e) {

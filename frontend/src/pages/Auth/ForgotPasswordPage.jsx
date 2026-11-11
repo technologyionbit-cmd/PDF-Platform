@@ -6,7 +6,7 @@ import { useT } from '../../i18n';
 
 export default function ForgotPasswordPage() {
   const t = useT();
-  useDocumentTitle(t('auth.reset.title'));
+  useDocumentTitle(t('auth.reset.title'), t('meta.desc.reset'));
   const navigate = useNavigate();
   return (
     <AuthShell art="unlock-pdf">

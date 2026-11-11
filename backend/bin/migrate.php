@@ -104,6 +104,10 @@ $columns = [
         'verification_sent_at' => 'DATETIME NULL',
         'is_active' => 'TINYINT(1) NOT NULL DEFAULT 1',
         'created_at' => 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP',
+        // Task 4 Phase 2: NULL for every existing account (no language was ever chosen),
+        // so existing users keep their device/browser language until they pick one.
+        // Adding a language later: extend this ENUM with ALTER TABLE ... MODIFY COLUMN.
+        'preferred_language' => "ENUM('en','ar','fr','es') NULL DEFAULT NULL",
     ],
     'tools' => [
         'category' => 'VARCHAR(50) NULL',
@@ -174,6 +178,7 @@ if (!$dryRun || table_exists($pdo, 'tools')) {
 if (!$dryRun && table_exists($pdo, 'schema_migrations')) {
     $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_10_task_0_5']);
     $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_11_task_4_phase_1']);
+    $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_11_task_4_phase_2']);
 }
 
 out($changes === 0 ? 'Schema is up to date.' : ($dryRun ? "{$changes} change(s) pending." : "{$changes} change(s) applied."));

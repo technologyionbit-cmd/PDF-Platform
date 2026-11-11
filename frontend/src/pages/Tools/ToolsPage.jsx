@@ -8,7 +8,7 @@ import { useT } from '../../i18n';
 
 export default function ToolsPage() {
   const t = useT();
-  useDocumentTitle(t('toolsPage.title'));
+  useDocumentTitle(t('toolsPage.title'), t('meta.desc.tools'));
   const params = useSearchParams();
   const navigate = useNavigate();
   const { pathname } = useLocation();

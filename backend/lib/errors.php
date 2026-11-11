@@ -50,6 +50,8 @@ const FH_ERROR_CODES = [
     'google_account_conflict' => [409, 'This email is linked to a different Google account.'],
     'self_action_forbidden' => [400, 'You cannot change your own account this way.'],
     'target_user_disabled' => [400, 'Cannot send notification to a disabled user.'],
+    'language_invalid' => [400, 'This language is not supported.'],
+    'preference_not_saved' => [503, 'Your preference could not be saved right now. Please try again later.'],
     // Rate limiting / quotas
     'rate_limited' => [429, 'Too many attempts. Please try again later.'],
     'job_limit_hourly' => [429, 'You have reached the limit of {limit} processing jobs per hour. Please try again in {minutes} minute(s).'],
@@ -125,6 +127,8 @@ const FH_ERROR_PATTERNS = [
     ['^(Google sign-in (could not be verified|failed)|Your Google (account has no email|email address is not verified))', 'google_failed'],
     ['^You cannot (disable your own account|change your own role|remove your own admin role)', 'self_action_forbidden'],
     ['^Cannot send notification to a disabled user', 'target_user_disabled'],
+    ['^This language is not supported', 'language_invalid'],
+    ['^Your preference could not be saved', 'preference_not_saved'],
     ['^(File not found|User not found|Not found)', 'not_found'],
     // Rate limits / quotas / capacity (explicit codes normally; patterns keep them stable)
     ['^Too many (attempts|requests)', 'rate_limited'],

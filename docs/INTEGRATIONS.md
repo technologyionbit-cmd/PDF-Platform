@@ -202,6 +202,40 @@ Firebase for the Google provider.
 5. **Verify:** register a new account and receive the code. Use
    "Forgot password" and receive the reset code. Check headers for DKIM=pass.
    Optional: set `APP_NAME` for the e-mail signature.
+6. **Verify in real mail apps (manual, still to do):** send one verification and one
+   reset e-mail in each language to Gmail (web + mobile app) and Outlook (web +
+   desktop). Check Arabic right-to-left layout, the left-to-right code, accents and
+   the subject line.
 
-E-mails are signed with `APP_NAME` (default "Fileaholic", Task 1). The e-mail
-layout itself has not been redesigned yet.
+E-mails are signed with `APP_NAME` (default "Fileaholic", Task 1).
+
+### Localised e-mails (Task 4 Phase 2)
+
+Verification, resend and password-reset e-mails are sent in English, Arabic, French
+or Spanish.
+
+- **Which language:** the account's saved language (`users.preferred_language`),
+  then the `language` field sent by the page, then the browser's `Accept-Language`
+  (q-values honoured), then English (`lib/i18n.php`, `fh_mail_language()`). Login
+  never changes the saved language. An unknown `language` value is rejected with
+  400 `language_invalid` *before* the account lookup, so reset and resend still
+  answer identically whether or not the account exists.
+- **Texts:** `backend/resources/mail/{en,ar,fr,es}.php`, one file per language with the
+  same keys and placeholders (`{name} {app} {minutes} {code}`). Plural forms follow
+  CLDR (Arabic: zero/one/two/few/many/other). Missing keys fall back to English.
+- **Format:** multipart HTML + plain text, UTF-8 (`charset=utf-8`, 8bit, HTML lines kept
+  under 998 bytes), `Content-Language: <lang>` header, `<html lang dir>`. The user's
+  name is HTML-escaped; the code is digits only.
+- **Arabic:** `dir="rtl"` on `<html>`, `<body>` and the content table, right-aligned
+  text, sans-serif Arabic font stack (IBM Plex Sans Arabic → Segoe UI → Tahoma). The
+  code is its own `dir="ltr"` block with `unicode-bidi: isolate`, so the digits never
+  reorder.
+- **Development:** `MAIL_TRANSPORT=log` entries include a `Language:` line.
+
+| Check | Result |
+|---|---|
+| 4 languages × (verification + reset) through PHPMailer into the local SMTP sink: subject, `Content-Language`, HTML + text parts, valid UTF-8, `dir`, LTR code block, greeting, code usable | Tested and passed (`phase2.mjs`). The decoded output was cross-checked with Python's `email` parser |
+| Language order: account > request > Accept-Language > English | Tested and passed |
+| HTML escaping of the user name (`<b>"&` etc.) | Tested and passed |
+| Arabic HTML rendering | Checked in headless Chrome only (screenshot). Not checked in any mail client |
+| Delivery through a real provider, spam placement, Gmail / Outlook rendering | **Not tested** (no SMTP credentials). See step 6 above |

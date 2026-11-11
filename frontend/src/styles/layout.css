@@ -115,6 +115,10 @@
 .mobile-tool-list a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 8px; border-radius: 10px; color: var(--fh-color-text); text-decoration: none; font-size: var(--fh-text-small); font-weight: var(--fh-weight-medium); }
 .mobile-tool-list a:hover { background: var(--fh-color-surface-sunken); }
 .mobile-menu-section { display: grid; gap: 4px; padding-top: 20px; }
+.mobile-menu-lang { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; min-width: 0; }
+.mobile-menu-lang .field-label { margin: 0; }
+.mobile-menu-lang .lang-select select { min-width: 150px; min-height: 44px; }
+.lang-save-notice { padding-top: 12px; }
 .mobile-menu-footer { display: grid; gap: 8px; padding: 16px var(--app-gutter) max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--fh-color-border); background: var(--fh-color-bg-secondary); }
 .mobile-user { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; min-width: 0; }
 .mobile-user div { display: grid; min-width: 0; }

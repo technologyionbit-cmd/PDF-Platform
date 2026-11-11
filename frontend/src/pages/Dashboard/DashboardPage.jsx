@@ -478,7 +478,7 @@ export default function DashboardPage({ section = 'overview' }) {
   const t = useT();
   const { user, isAdmin } = useAuth();
   const meta = SECTIONS[section];
-  useDocumentTitle(meta ? t(meta.titleKey) : t('nav.dashboard'));
+  useDocumentTitle(meta ? t(meta.titleKey) : t('nav.dashboard'), t('meta.desc.dashboard'));
   const needFiles = section === 'overview' || section === 'files';
   const needHistory = section === 'overview' || section === 'history';
   const files = useApi('my_files.php', null, { enabled: Boolean(meta) && needFiles });
