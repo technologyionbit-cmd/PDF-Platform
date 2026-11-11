@@ -62,6 +62,25 @@
   transition: background-color var(--app-fast), color var(--app-fast);
 }
 .icon-btn:hover:not(:disabled) { background: var(--fh-color-surface-sunken); color: var(--fh-color-text); }
+/* Header language button (Task 3): icon-button look, auto width for globe + code + caret. */
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--fh-radius-md);
+  background: transparent;
+  color: var(--fh-color-text-secondary);
+  font: inherit;
+  font-size: var(--fh-text-small, 0.875rem);
+  font-weight: var(--fh-weight-semibold, 600);
+  cursor: pointer;
+  transition: background-color var(--app-fast), color var(--app-fast);
+}
+.lang-btn:hover, .lang-btn[aria-expanded='true'] { background: var(--fh-color-surface-sunken); color: var(--fh-color-text); }
+.lang-btn:focus-visible { outline: 2px solid var(--fh-color-primary); outline-offset: 2px; }
 .icon-btn:disabled { opacity: 0.35; }
 .icon-btn-sm { width: 34px; height: 34px; }
 .icon-btn-xs { width: 26px; height: 26px; border-radius: 6px; }
