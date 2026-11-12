@@ -26,7 +26,9 @@ production), and every request already goes through `fetch`.
 | Disabled users | rejected on every request (`is_active = 0` → 401), and at login (403) |
 | Bearer header | no longer accepted. Tokens are never exposed to JavaScript |
 
-**CSRF.** Cookies are sent automatically, so CSRF protection is needed:
+**CSRF.** (Strengthened in Task 4 Phase 4: see §6c and
+`docs/SECURITY_HEADERS.md` §7 for the current rules.)
+Cookies are sent automatically, so CSRF protection is needed:
 
 1. `SameSite=Lax`: browsers do not send the cookie on cross-site POST/fetch.
 2. Origin allow-list: every non-GET request carrying an `Origin` header must
@@ -39,8 +41,8 @@ production), and every request already goes through `fetch`.
 
 **Residual risk:** XSS can still *act* as the user while the page is open (it can
 call the API through the browser), but it can no longer steal a reusable token.
-A Content-Security-Policy for the SPA should be added when the frontend is
-restructured (Task 0.6+). That was out of scope here.
+A Content-Security-Policy for the SPA was added in Task 4 Phase 4
+(`docs/SECURITY_HEADERS.md`).
 
 ## 2. File storage and downloads
 
@@ -96,8 +98,8 @@ Codes are 6 digits, stored as bcrypt hashes, and expire (verification 10 min,
 reset 15 min). With 5 attempts per code, guessing succeeds with probability
 5 × 10⁻⁶ per issued code.
 
-Client IP is `REMOTE_ADDR`. Behind a reverse proxy, set
-`TRUST_PROXY_HEADERS=true`, otherwise every user shares the proxy's limit.
+Client IP is `REMOTE_ADDR`. Behind a reverse proxy, set `TRUSTED_PROXY_COUNT`
+(`docs/SECURITY_HEADERS.md` §8), otherwise every user shares the proxy's limit.
 
 Account enumeration: verification resend and password-reset requests return
 identical responses whether or not the account exists. **Registration** still
@@ -193,6 +195,33 @@ an unverified provider e-mail.
 - **Error codes**: every failure carries a stable `error_code`
   (`docs/API_ERRORS.md`); messages stay path-free.
 
+## 6c. Task 4 Phase 4: browser hardening
+
+Details, justifications and the rollback switch are in
+`docs/SECURITY_HEADERS.md`. In short:
+
+- **Content-Security-Policy** on the SPA and every static file
+  (`default-src 'none'`, `script-src 'self'`, `style-src 'self'`, no
+  `unsafe-inline`, no `unsafe-eval`), generated for Apache, nginx and IIS from
+  one policy file. The inline bootstrap script moved to `/boot.js`. pdf.js
+  runs without WebAssembly so the policy needs no `wasm-unsafe-eval`.
+- **API responses** carry `default-src 'none'`, `Permissions-Policy`,
+  `Cross-Origin-Resource-Policy` and, on HTTPS, HSTS; `X-Powered-By` is removed.
+- **CSRF**: `Origin` → `Sec-Fetch-Site` → `Referer` → otherwise a CSRF token.
+  A cookie-authenticated POST without any origin signal is refused unless it
+  carries `X-CSRF-Token`. Before Phase 4 such a request was accepted.
+- **Cookies**: `Secure` is forced in production; optional `__Host-` prefix;
+  new readable `fh_session_csrf` cookie (an HMAC of the session token, useless
+  without the HttpOnly session cookie).
+- **Client IP**: `X-Forwarded-For` is ignored unless `TRUSTED_PROXY_COUNT` is
+  set, and then the entry added by the trusted proxy is used. Before Phase 4,
+  with `TRUST_PROXY_HEADERS=true`, the left-most entry was used, which the
+  client controls: per-IP rate limits could be evaded.
+- **Method handling**: four tool endpoints answered a wrong method with the
+  right error body but status 200; they now answer 405.
+- **CSP reports** are collected by `api/csp_report.php` (public, size- and
+  rate-limited, sanitised, never reads the session).
+
 ## 7. Dependency audit (2026-11-10)
 
 | Ecosystem | Result |
@@ -214,20 +243,44 @@ That package is pulled in by `firebase` → `@firebase/firestore`. The app does 
 use Firestore, and the browser bundle does not include grpc-js, but the
 override clears the high-severity advisory without downgrading Firebase.
 
+## 7a. Dependency audit (2026-11-12, Task 4 Phase 4)
+
+| Scope | Command | Result |
+|---|---|---|
+| Composer (13 packages, all shipped) | `composer audit --locked` | **no advisories, no abandoned packages** |
+| Composer | `composer validate --strict` | valid; one warning: `phpoffice/phppresentation` is pinned to exactly `1.2.0` |
+| Composer | `composer check-platform-reqs --lock` | all satisfied on PHP 8.5.5 |
+| npm, shipped to browsers | `npm audit --omit=dev` | **0 vulnerabilities** |
+| npm, development tools only | `npm audit` | 4 moderate, all one advisory: `minimatch` ReDoS (GHSA-g3hv-75wg-m249) through `eslint` 10. Never shipped. The only offered fix downgrades eslint to 9.x (breaking), so it was not applied |
+| npm lockfile | integrity check | 374 packages, all with an integrity hash, all from registry.npmjs.org |
+
+No upgrade was applied: nothing shipped has an advisory. Available but not
+security-relevant: PHPMailer 7.1.1 → 7.2.0, FPDI 2.6.8 → 2.6.10, pdfjs-dist
+6.3 → 6.5, react 19.2 → 19.3, vite 8.3.7 → 8.3.8. One major upgrade exists and
+needs a separate decision: `firebase` 12 → 13.
+
+Licences (Composer): MIT, LGPL-2.1 (PHPMailer, tFPDF, pclzip) and LGPL-3.0
+(PHPOffice Common, PHPPresentation), all used unmodified as libraries.
+
+External programs are not managed by Composer or npm; see
+`docs/INTEGRATIONS.md` for the minimum Ghostscript and qpdf versions.
+
 ## 8. Known remaining risks / not yet addressed
 
-1. **No Content-Security-Policy on the SPA** (see §1). Recommended for Task 0.6+.
+1. ~~No Content-Security-Policy on the SPA~~ Done in Task 4 Phase 4. Still open:
+   the policy has only been exercised in Chrome and on local servers, and the
+   Google sign-in sources are unverified (no Firebase project).
 2. **ConvertAPI tools send user documents to a third party** (convertapi.com).
    This needs a privacy-policy statement, or a self-hosted converter (e.g.
    LibreOffice headless) later.
 3. **Ghostscript processes untrusted PDFs.** Mitigated by `-dSAFER` and recent GS
    versions. Keep Ghostscript patched. Consider running conversions in a
    sandbox/container in production.
-4. The Apache `.htaccess` rules and the IIS `web.config` files were written for
-   Apache 2.4 / IIS but **not executed in this environment** (no Apache/IIS
-   installed). The PHP built-in-server router enforcing the same policy was
-   tested. Verify on the target server: `GET /backend/storage/…` and
-   `GET /backend/.env` must return 403/404.
+4. The Apache rules were executed on a portable Apache 2.4.70 and the nginx
+   configuration on nginx 1.30.6 in Task 4 Phase 4
+   (`docs/WEB_SERVER_SECURITY.md`). The **IIS** `web.config` files are still
+   reviewed only, never executed. None of this is a test of your production
+   host: repeat the checks there.
 5. Rate limits are per IP and per account in the shared DB. There is no CAPTCHA.
    Distributed credential stuffing across many IPs is limited only by the
    per-account lock.

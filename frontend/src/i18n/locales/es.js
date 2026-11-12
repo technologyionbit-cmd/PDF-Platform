@@ -950,6 +950,7 @@ const es = {
   // Códigos de error estables de la API (backend lib/errors.php)
   'errc.method_not_allowed': 'Este método de solicitud no está permitido.',
   'errc.origin_not_allowed': 'Se bloqueó esta solicitud porque procedía de otro sitio web.',
+  'errc.csrf_required': 'No se pudo verificar esta solicitud. Vuelve a cargar la página e inténtalo de nuevo.',
   'errc.invalid_request': 'La solicitud no es válida. Vuelve a cargar la página e inténtalo de nuevo.',
   'errc.endpoint_disabled': 'Esta función ya no está disponible.',
   'errc.not_found': 'No se encontró el archivo o la cuenta, o no tienes acceso.',

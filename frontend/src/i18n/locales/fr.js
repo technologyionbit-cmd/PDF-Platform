@@ -949,6 +949,7 @@ const fr = {
   // Codes d’erreur stables de l’API (backend lib/errors.php)
   'errc.method_not_allowed': 'Cette méthode de requête n’est pas autorisée.',
   'errc.origin_not_allowed': 'Cette requête a été bloquée car elle provenait d’un autre site web.',
+  'errc.csrf_required': 'Cette requête n’a pas pu être vérifiée. Rechargez la page et réessayez.',
   'errc.invalid_request': 'La requête n’est pas valide. Rechargez la page et réessayez.',
   'errc.endpoint_disabled': 'Cette fonctionnalité n’est plus disponible.',
   'errc.not_found': 'Le fichier ou le compte est introuvable, ou vous n’y avez pas accès.',

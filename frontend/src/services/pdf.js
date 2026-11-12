@@ -127,7 +127,10 @@ function openEntry(file) {
       const [lib, buf] = await Promise.all([loadPdfLib(), file.arrayBuffer()]);
       const { worker, gen } = getWorker(lib);
       entry.gen = gen;
-      entry.task = lib.getDocument({ data: new Uint8Array(buf), worker, verbosity: 0, isEvalSupported: false });
+      // useWasm: false keeps pdf.js on its JavaScript code paths. Otherwise the worker compiles
+      // PostScript functions to WebAssembly, which the Content-Security-Policy (script-src 'self',
+      // no 'wasm-unsafe-eval') blocks and reports; pdf.js then falls back to the same JS anyway.
+      entry.task = lib.getDocument({ data: new Uint8Array(buf), worker, verbosity: 0, isEvalSupported: false, useWasm: false });
       try {
         const doc = await withTimeout(entry.task.promise, timeouts.open, 'open');
         pdfStats.docsOpened++;

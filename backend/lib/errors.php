@@ -19,6 +19,7 @@ const FH_ERROR_CODES = [
     // Request / generic
     'method_not_allowed' => [405, 'This request method is not allowed.'],
     'origin_not_allowed' => [403, 'Request origin is not allowed.'],
+    'csrf_required' => [403, 'This request could not be verified. Reload the page and try again.'],
     'invalid_request' => [400, 'The request is invalid.'],
     'endpoint_disabled' => [410, 'This feature is no longer available.'],
     'not_found' => [404, 'File not found or permission denied.'],

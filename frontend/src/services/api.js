@@ -1,5 +1,5 @@
 // API helpers built on config.apiFetch (HttpOnly cookie session, no bearer tokens).
-import { API_BASE, apiFetch, apiUrl } from '../config';
+import { API_BASE, apiFetch, apiUrl, csrfToken } from '../config';
 
 export { API_BASE, apiFetch, apiUrl };
 
@@ -90,6 +90,8 @@ export function uploadForm(endpoint, formData, { onProgress, signal } = {}) {
     xhr.open('POST', apiUrl(`${API_BASE}/${endpoint}`));
     xhr.withCredentials = true;
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    const csrf = csrfToken();
+    if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
     xhr.responseType = 'text';
     if (xhr.upload && onProgress) {
       xhr.upload.onprogress = (e) => {

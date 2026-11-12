@@ -43,7 +43,23 @@ PowerPoint, Protect, Unlock, Search & Highlight, Remove Blank Pages.
 | macOS (dev) | `brew install ghostscript` | `/opt/homebrew/bin/gs` |
 
 Requirements:
-- Version 10.x. Keep it patched; Ghostscript processes untrusted files.
+- **Minimum version: 10.06.0** (or a distribution package with the same fixes
+  backported; check the package changelog, not only the version number).
+  Ghostscript parses untrusted PDFs, and several past bugs allowed a crafted
+  file to escape `-dSAFER` or execute code: fixed in 10.01.2 (CVE-2023-36664),
+  10.03.1 (CVE-2024-29510 and others), 10.04.0, 10.05.0 and 10.05.1. This list
+  was written in November 2026 from memory of the vendor's release notes and
+  was not checked against a live installation (Ghostscript is not installed
+  here): confirm the current minimum at https://ghostscript.com/releases/ and
+  subscribe to its security announcements.
+- Never run 9.x: it no longer receives fixes.
+- Run it as the unprivileged web-server user, with no write access outside
+  `STORAGE_PATH`. A container or sandbox for conversions is still recommended
+  (`docs/SECURITY_NOTES.md` §8).
+- **qpdf** (optional second-stage normaliser): use **11.9.1 or newer** (12.x
+  preferred); older 11.x releases have known memory-safety bugs in their
+  parsers. Same caveat: verify against https://github.com/qpdf/qpdf/releases.
+  qpdf is called without a shell and with a timeout (`lib/process.php`).
 - The PHP user needs execute permission on the binary, and read/write on
   `STORAGE_PATH/files` and `STORAGE_PATH/tmp`.
 - `exec()` must not be listed in `php.ini` `disable_functions`.

@@ -701,6 +701,7 @@ const en = {
   // Stable API error codes (backend lib/errors.php). Server text is shown as-is in English.
   'errc.method_not_allowed': 'This request method is not allowed.',
   'errc.origin_not_allowed': 'This request was blocked because it came from another website.',
+  'errc.csrf_required': 'This request could not be verified. Please reload the page and try again.',
   'errc.invalid_request': 'The request is invalid. Please reload the page and try again.',
   'errc.endpoint_disabled': 'This feature is no longer available.',
   'errc.not_found': 'The file or account was not found, or you do not have access to it.',

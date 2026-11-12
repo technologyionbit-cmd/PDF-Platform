@@ -6,8 +6,11 @@
  * (SESSION_COOKIE_NAME, default "fh_session"). Only its SHA-256 hash is stored
  * in user_sessions.session_token, so a database leak does not leak live
  * sessions. JavaScript never sees the token (no localStorage), which removes
- * token theft via XSS. CSRF is mitigated by SameSite=Lax plus the Origin
- * allow-list enforced in fh_send_api_headers() for every non-GET request.
+ * token theft via XSS. CSRF is mitigated by SameSite=Lax plus
+ * fh_enforce_request_origin() (lib/http.php): Origin / Sec-Fetch-Site / Referer
+ * must name a trusted origin, and a cookie-authenticated request without any of
+ * them needs the X-CSRF-Token header (value of the readable "<name>_csrf"
+ * cookie, an HMAC of the session token).
  */
 
 require_once dirname(__DIR__) . '/config/bootstrap.php';
@@ -25,7 +28,13 @@ function respondJson($success, $message, $data = null, $statusCode = 200)
 function fh_session_cookie_name(): string
 {
     $name = (string)fh_env('SESSION_COOKIE_NAME', 'fh_session');
-    return preg_match('/^[A-Za-z0-9_]+$/', $name) ? $name : 'fh_session';
+    return preg_match('/^(__Host-|__Secure-)?[A-Za-z0-9_]+$/', $name) ? $name : 'fh_session';
+}
+
+/** Readable companion cookie carrying the CSRF token of the session (see lib/http.php). */
+function fh_csrf_cookie_name(): string
+{
+    return fh_session_cookie_name() . '_csrf';
 }
 
 function fh_session_ttl_seconds(): int
@@ -33,27 +42,44 @@ function fh_session_ttl_seconds(): int
     return max(1, fh_env_int('SESSION_TTL_HOURS', 168)) * 3600;
 }
 
-function fh_cookie_options(int $expires): array
+/**
+ * Cookie attributes. Secure is: SESSION_COOKIE_SECURE when set; otherwise
+ * always on in production (a production site reached without HTTPS gets a
+ * logged warning instead of a session cookie that travels in clear text), and
+ * automatic (on for HTTPS requests) in development.
+ * A "__Host-" cookie name additionally forces Secure, Path=/ and no Domain,
+ * as browsers require for that prefix.
+ */
+function fh_cookie_options(int $expires, bool $httpOnly = true): array
 {
     $sameSite = ucfirst(strtolower((string)fh_env('SESSION_COOKIE_SAMESITE', 'Lax')));
     if (!in_array($sameSite, ['Lax', 'Strict', 'None'], true)) {
         $sameSite = 'Lax';
     }
-    $secure = fh_env('SESSION_COOKIE_SECURE') !== null
-        ? fh_env_bool('SESSION_COOKIE_SECURE')
-        : fh_request_is_https();
-    if ($sameSite === 'None') {
-        $secure = true; // browsers reject SameSite=None without Secure
+    $name = fh_session_cookie_name();
+    $https = fh_request_is_https();
+    if (fh_env('SESSION_COOKIE_SECURE') !== null) {
+        $secure = fh_env_bool('SESSION_COOKIE_SECURE');
+    } elseif (fh_is_production()) {
+        $secure = true;
+        if (!$https) {
+            error_log('[fileaholic] APP_ENV=production but the request is not HTTPS: the session cookie is Secure and will not be returned over HTTP. Serve the site over HTTPS (behind a TLS-terminating proxy, set TRUSTED_PROXY_COUNT).');
+        }
+    } else {
+        $secure = $https;
+    }
+    if ($sameSite === 'None' || str_starts_with($name, '__Host-') || str_starts_with($name, '__Secure-')) {
+        $secure = true; // required by browsers for SameSite=None and for both prefixes
     }
     $options = [
         'expires' => $expires,
-        'path' => (string)fh_env('SESSION_COOKIE_PATH', '/'),
+        'path' => str_starts_with($name, '__Host-') ? '/' : (string)fh_env('SESSION_COOKIE_PATH', '/'),
         'secure' => $secure,
-        'httponly' => true,
+        'httponly' => $httpOnly,
         'samesite' => $sameSite,
     ];
     $domain = (string)fh_env('SESSION_COOKIE_DOMAIN', '');
-    if ($domain !== '') {
+    if ($domain !== '' && !str_starts_with($name, '__Host-')) {
         $options['domain'] = $domain;
     }
     return $options;
@@ -89,6 +115,7 @@ function fh_start_session(PDO $pdo, int $userId): void
     $stmt = $pdo->prepare('INSERT INTO user_sessions (user_id, session_token, expires_at) VALUES (:user_id, :token, :expires_at)');
     $stmt->execute([':user_id' => $userId, ':token' => fh_hash_session_token($token), ':expires_at' => $expiresAt]);
     setcookie(fh_session_cookie_name(), $token, fh_cookie_options(time() + $ttl));
+    setcookie(fh_csrf_cookie_name(), fh_csrf_token_for($token), fh_cookie_options(time() + $ttl, false));
 
     // Housekeeping: drop expired sessions occasionally.
     if (random_int(1, 20) === 1) {
@@ -103,6 +130,7 @@ function fh_start_session(PDO $pdo, int $userId): void
 function fh_clear_session_cookie(): void
 {
     setcookie(fh_session_cookie_name(), '', fh_cookie_options(time() - 3600));
+    setcookie(fh_csrf_cookie_name(), '', fh_cookie_options(time() - 3600, false));
 }
 
 function fh_end_session(PDO $pdo): void
@@ -145,6 +173,12 @@ function validateSession($pdo)
     }
     $user['id'] = (int)$user['id'];
     $user['is_active'] = (int)$user['is_active'];
+    // Sessions created before the CSRF cookie existed (or whose copy was lost) get it back.
+    $csrf = fh_csrf_token_for($token);
+    if (!headers_sent() && !hash_equals($csrf, (string)($_COOKIE[fh_csrf_cookie_name()] ?? ''))) {
+        setcookie(fh_csrf_cookie_name(), $csrf, fh_cookie_options(time() + fh_session_ttl_seconds(), false));
+        $_COOKIE[fh_csrf_cookie_name()] = $csrf;
+    }
     return $user;
 }
 

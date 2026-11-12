@@ -30,7 +30,8 @@ status used by code paths that raise the error explicitly.
 | Code | HTTP | English text |
 |---|---|---|
 | `method_not_allowed` | 405 | This request method is not allowed. |
-| `origin_not_allowed` | 403 | Request origin is not allowed. |
+| `origin_not_allowed` | 403 | Request origin is not allowed. (`Origin`, `Sec-Fetch-Site` or `Referer` names an origin that is not trusted) |
+| `csrf_required` | 403 | This request could not be verified. Reload the page and try again. (Phase 4: a POST with the session cookie but without `Origin`, `Sec-Fetch-Site`, `Referer` and without a valid `X-CSRF-Token`; see `docs/SECURITY_HEADERS.md` §7) |
 | `invalid_request` | 400 | The request is invalid. |
 | `endpoint_disabled` | 410 | This feature is no longer available. |
 | `not_found` | 404 | File not found or permission denied. |
@@ -75,6 +76,21 @@ status used by code paths that raise the error explicitly.
 |---|---|
 | `GET` (session required) | `{ "preferences": { "language": "fr" \| null } }` |
 | `POST` JSON `{ "language": "ar" }` | 200 with the value read back from the database; 400 `language_invalid` / `invalid_request`; 401 `auth_required`; 403 `origin_not_allowed` (untrusted Origin); 429 `rate_limited` (`PREFERENCES_MAX_PER_HOUR`, default 120); 503 `server_misconfigured` before the migration; 503 `preference_not_saved` |
+
+### `csp_report.php` (Task 4 Phase 4)
+
+`POST` only (405 otherwise), public, no session. Accepts browser
+Content-Security-Policy reports (`application/csp-report` or
+`application/reports+json`, at most 16 KB) and always answers **204 with an
+empty body**, whether or not the report was stored. It is not a JSON endpoint
+and has no error codes.
+
+### Methods (Task 4 Phase 4)
+
+Every endpoint answers **405 `method_not_allowed`** to a method it does not
+support. Four tool endpoints (`edit_pdf_text`, `excel_to_pdf`, `jpg_to_pdf`,
+`png_to_pdf`) used to send that error body with status 200; they now send 405
+like the others.
 
 ### Paged lists: `history.php` and `my_files.php` (Task 4 Phase 3)
 

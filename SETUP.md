@@ -196,6 +196,19 @@ RewriteRule ^ /index.html [L]
 
 `npm run dev` and `npm run preview` already do this.
 
+**Ready-made web-server files (Task 4 Phase 4).** `deploy/` contains generated
+Apache, nginx and IIS configuration with the SPA fallback above, the API
+mapping below, the Content-Security-Policy and all other security headers:
+
+```bash
+CSP_MODE=report FH_ROOT=/srv/fileaholic FH_SERVER_NAME=app.example.com node deploy/generate.mjs
+```
+
+See `deploy/README.md` for the files and settings and
+`docs/SECURITY_HEADERS.md` for what the headers do, the Report-Only rollout and
+the rollback switch. The snippets in this section show the same rules in short
+form. The Apache and nginx files were executed locally; the IIS file was not.
+
 Production checklist:
 
 - `APP_ENV=production`, real SMTP settings, HTTPS (cookies become `Secure`
@@ -215,8 +228,19 @@ Production checklist:
       return 404;
   }
   ```
-- Behind a reverse proxy: `TRUST_PROXY_HEADERS=true` (for client IPs in rate
-  limiting and HTTPS detection).
+- Behind a reverse proxy you operate: `TRUSTED_PROXY_COUNT=<number of proxies>`
+  and, if PHP can also be reached directly, `TRUSTED_PROXY_IPS` (client IPs for
+  rate limiting, HTTPS detection for `Secure` cookies and HSTS). Leave it at `0`
+  without a proxy: forwarding headers are then ignored
+  (`docs/SECURITY_HEADERS.md` §8).
+- TLS: whatever terminates TLS for the browser must redirect HTTP to HTTPS and
+  send `Strict-Transport-Security`. The generated Apache and nginx files do both.
+- Serve `.mjs` files as JavaScript (the pdf.js worker is one). With
+  `X-Content-Type-Options: nosniff` a wrong MIME type stops PDF previews. The
+  generated files set this; nginx also needs `client_max_body_size` at least as
+  large as PHP's `post_max_size` (its default of 1 MB rejects uploads).
+- Scripts that call the API without a browser must send the CSRF token
+  (`docs/SECURITY_HEADERS.md` §7).
 - Schedule housekeeping every 15–60 minutes:
   `php backend/bin/cleanup.php` (expired results, temp and partial files,
   stuck jobs, expired sessions, codes and rate-limit rows; `--dry-run` reports
