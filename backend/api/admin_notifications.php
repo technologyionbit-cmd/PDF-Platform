@@ -14,6 +14,7 @@ try {
     $admin = requireAdmin($pdo);
 
     $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+    $page = min($page, 1000000); // bounded offset, as in lib/listing.php
     $limit = isset($_GET['limit']) ? max(1, min(100, (int)$_GET['limit'])) : 20;
     $offset = ($page - 1) * $limit;
 

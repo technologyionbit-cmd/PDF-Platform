@@ -66,28 +66,44 @@ try {
     }
     
     // Check if user exists
-    $stmt = $pdo->prepare("SELECT id, name, email, role, is_active FROM users WHERE id = ?");
+    $deletedCol = fh_account_columns_ready($pdo) ? ', deleted_at' : ', NULL AS deleted_at';
+    $stmt = $pdo->prepare("SELECT id, name, email, role, is_active{$deletedCol} FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
     $userExists = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$userExists) {
         respondJson(false, "User not found.", null, 404);
     }
-    
+    if ($userExists['deleted_at'] !== null) {
+        fh_api_error('account_deleted');
+    }
+
     $old_name = $userExists['name'];
     $old_email = $userExists['email'];
     $old_role = $userExists['role'];
     $old_is_active = (int)$userExists['is_active'];
-    
-    // Check email uniqueness
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
-    $stmt->execute([$email, $user_id]);
-    if ($stmt->fetch(PDO::FETCH_ASSOC)) {
+    // T5-08: a new address never replaces the current one directly. It becomes the pending
+    // address and only takes effect once its owner confirms the code sent to it; until then
+    // the current, verified address keeps working for sign-in and e-mail.
+    $email_changed = $email !== strtolower((string)$old_email);
+    $pending_before = fh_pending_email($pdo, (int)$user_id);
+
+    // Check email uniqueness (current and pending addresses of other accounts)
+    if ($email_changed && fh_email_in_use($pdo, $email, (int)$user_id)) {
         respondJson(false, "Email already exists.", null, 400);
     }
-    
-    // Update user
-    $updateStmt = $pdo->prepare("UPDATE users SET name = ?, email = ?, role = ?, is_active = ? WHERE id = ?");
-    $updateStmt->execute([$name, $email, $role, $is_active, $user_id]);
+    if ($email_changed) {
+        fh_require_account_columns($pdo);
+    }
+
+    // Update user (the e-mail address itself is handled below)
+    $updateStmt = $pdo->prepare("UPDATE users SET name = ?, role = ?, is_active = ? WHERE id = ?");
+    $updateStmt->execute([$name, $role, $is_active, $user_id]);
+    $email_sent = null;
+    if ($email_changed && ($pending_before === null || $pending_before['email'] !== $email)) {
+        $email_sent = fh_email_change_send_code($pdo, (int)$user_id, $email, $name);
+        createNotification($pdo, (int)$user_id, 'E-mail change requested',
+            "An administrator asked to change your e-mail address to {$email}. Enter the code sent to that address on your Account page to confirm it.", 'warning');
+    }
     if ((int)$is_active === 0) {
         fh_revoke_user_sessions($pdo, (int)$user_id); // disabled users are signed out immediately
     }
@@ -139,11 +155,13 @@ try {
         }
     }
     
-    if ($old_email !== $email) {
+    if ($email_sent !== null) {
         try {
             $details = json_encode([
                 "old_email" => $old_email,
-                "new_email" => $email
+                "new_email" => $email,
+                "status" => "pending_verification",
+                "email_sent" => $email_sent
             ]);
             $auditStmt = $pdo->prepare("INSERT INTO admin_audit_logs (admin_id, action, target_user_id, details) VALUES (?, 'update_user_email', ?, ?)");
             $auditStmt->execute([$admin['id'], $user_id, $details]);
@@ -154,11 +172,20 @@ try {
     }
     
     $message = "User updated successfully.";
+    if ($email_sent === true) {
+        $message = "User updated. The new e-mail address must be confirmed before it replaces the current one.";
+    } elseif ($email_sent === false) {
+        $message = "User updated. The confirmation e-mail to the new address could not be sent; the user can request a new code from the Account page.";
+    }
     if ($audit_warning) {
         $message = $audit_warning;
     }
-    
-    respondJson(true, $message, null, 200);
+    $pending_now = fh_pending_email($pdo, (int)$user_id);
+
+    respondJson(true, $message, [
+        "pending_email" => $pending_now['email'] ?? null,
+        "email_sent" => $email_sent,
+    ], 200);
 } catch (PDOException $e) {
     error_log("Database error in admin_update_user.php: " . $e->getMessage());
     respondJson(false, "An error occurred while updating the user.", null, 500);

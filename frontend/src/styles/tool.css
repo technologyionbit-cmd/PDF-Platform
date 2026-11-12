@@ -117,7 +117,6 @@
 .option-note.is-warn .icon { color: inherit; }
 .option-note strong { color: var(--fh-color-text); }
 .option-note.is-warn strong { color: inherit; }
-.option-hint { color: var(--fh-color-text-tertiary); font-size: var(--fh-text-xs); margin-bottom: 12px; }
 .option-summary { margin-top: 8px; color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); overflow-wrap: anywhere; }
 .option-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .option-head .option-note { flex: 1 1 220px; }

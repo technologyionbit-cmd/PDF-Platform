@@ -136,6 +136,11 @@
 .field-label { font-size: var(--fh-text-small); font-weight: var(--fh-weight-medium); color: var(--fh-color-text); padding: 0; }
 .field-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .field-label-row .text-button { font-size: 0.8125rem; }
+.field-label-link { font-size: 0.8125rem; font-weight: var(--fh-weight-medium); color: var(--fh-color-primary); }
+.field-label-link:hover { text-decoration: underline; }
+/* Short helper text under a control (tool options, Account settings). Shared, not tool-only (T5-11). */
+.option-hint { color: var(--fh-color-text-tertiary); font-size: var(--fh-text-xs); line-height: 1.5; margin-bottom: 12px; }
+.option-hint-after { margin-top: 12px; margin-bottom: 0; }
 .field-label-inline { font-size: var(--fh-text-small); font-weight: var(--fh-weight-medium); color: var(--fh-color-text-secondary); white-space: nowrap; }
 .field-hint { font-size: var(--fh-text-xs); color: var(--fh-color-text-tertiary); }
 .field-error { font-size: var(--fh-text-xs); color: var(--fh-color-error); font-weight: var(--fh-weight-medium); }

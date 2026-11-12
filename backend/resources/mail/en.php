@@ -12,6 +12,9 @@ return [
     'reset.subject' => 'Reset your password',
     'reset.heading' => 'Reset your password',
     'reset.intro' => 'Use this code to reset your password:',
+    'email_change.subject' => 'Confirm your new e-mail address',
+    'email_change.heading' => 'Confirm your new e-mail address',
+    'email_change.intro' => 'An administrator changed the e-mail address of your {app} account to this address. To confirm it, sign in with your current address and enter this code on your Account page. Until then, your current address stays active.',
     'greeting' => 'Hi {name},',
     'code_line' => 'Code: {code}',
     'expires' => [

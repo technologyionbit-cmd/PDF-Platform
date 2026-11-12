@@ -116,6 +116,23 @@ a.stat-card:hover { border-color: var(--fh-color-primary-border); transform: tra
 
 /* Settings / profile */
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: start; }
+/* Account settings (Task 6) */
+.settings-grid .settings-wide { grid-column: 1 / -1; }
+.settings-grid .card > form .field { margin-bottom: 14px; }
+.card-attention { border-color: color-mix(in srgb, var(--fh-color-warning) 55%, var(--fh-color-border)); background: color-mix(in srgb, var(--fh-color-warning-subtle) 45%, var(--fh-color-surface)); }
+.card-danger { border-color: color-mix(in srgb, var(--fh-color-error) 35%, var(--fh-color-border)); }
+.card-danger .card-title .icon { color: var(--fh-color-error); }
+.inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-block: 8px 12px; }
+.inline-form .field { flex: 1 1 200px; margin-bottom: 0; }
+.inline-form > .btn-row { flex-basis: 100%; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.min-w-0 { min-width: 0; }
+.notif .notif-body { flex: 1 1 auto; }
+.notif-toggle { align-self: flex-start; flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 560px) {
+  .notif { flex-wrap: wrap; }
+  .notif-toggle { margin-inline-start: 52px; }
+}
 .profile-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
 .profile-name { font-weight: var(--fh-weight-semibold); }
 .profile-email { color: var(--fh-color-text-secondary); font-size: var(--fh-text-small); overflow-wrap: anywhere; }

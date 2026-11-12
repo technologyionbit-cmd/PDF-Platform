@@ -53,7 +53,8 @@ if ($user_id === (int)$currentUser['id'] && $is_active === false) {
 
 try {
     // Check if user exists
-    $stmt = $pdo->prepare("SELECT id, is_active FROM users WHERE id = :id");
+    $deletedCol = fh_account_columns_ready($pdo) ? ", deleted_at" : ", NULL AS deleted_at";
+    $stmt = $pdo->prepare("SELECT id, is_active{$deletedCol} FROM users WHERE id = :id");
     $stmt->execute([':id' => $user_id]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -61,6 +62,10 @@ try {
         http_response_code(404);
         echo json_encode(["success" => false, "message" => "User not found."]);
         exit();
+    }
+
+    if ($user['deleted_at'] !== null) {
+        fh_api_error('account_deleted'); // deleted (anonymised) accounts can never be re-enabled
     }
 
     $old_is_active = (bool)$user['is_active'];

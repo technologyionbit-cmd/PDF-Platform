@@ -153,7 +153,7 @@ function fh_mail_text(string $lang, string $key, array $vars = []): string
 
 /**
  * HTML + plain-text body for a one-time-code e-mail.
- * $kind: 'verify' | 'reset'. Arabic is laid out right-to-left; the code is always
+ * $kind: 'verify' | 'reset' | 'email_change'. Arabic is laid out right-to-left; the code is always
  * an isolated left-to-right block so its digits never reorder.
  *
  * @return array{0:string,1:string,2:string} [subject, html, text]

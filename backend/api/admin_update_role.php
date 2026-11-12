@@ -35,7 +35,8 @@ try {
     }
     
     // Check if user exists and get current role
-    $stmt = $pdo->prepare("SELECT id, role FROM users WHERE id = ?");
+    $deletedCol = fh_account_columns_ready($pdo) ? ", deleted_at" : ", NULL AS deleted_at";
+    $stmt = $pdo->prepare("SELECT id, role{$deletedCol} FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
     $userExists = $stmt->fetch(PDO::FETCH_ASSOC);
     
@@ -43,6 +44,10 @@ try {
         respondJson(false, "User not found.", null, 404);
     }
     
+    if ($userExists['deleted_at'] !== null) {
+        fh_api_error('account_deleted');
+    }
+
     $old_role = $userExists['role'];
     $audit_warning = null;
     

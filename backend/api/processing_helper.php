@@ -87,8 +87,9 @@ function fh_job_label($label): ?string
 
 function createNotification($pdo, $user_id, $title, $message, $type) {
     try {
-        // Check if notification already exists to prevent duplicates
-        $checkStmt = $pdo->prepare("SELECT id FROM notifications WHERE user_id = :user_id AND title = :title AND message = :message LIMIT 1");
+        // Only within a short window: the same event processed twice. An identical notice for a
+        // later, separate event (e.g. a second password change) must still be delivered.
+        $checkStmt = $pdo->prepare("SELECT id FROM notifications WHERE user_id = :user_id AND title = :title AND message = :message AND created_at > NOW() - INTERVAL 1 MINUTE LIMIT 1");
         $checkStmt->execute([
             'user_id' => $user_id,
             'title' => $title,

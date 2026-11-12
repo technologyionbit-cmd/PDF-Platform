@@ -7,6 +7,9 @@ return [
     'reset.subject' => 'Restablece tu contraseña',
     'reset.heading' => 'Restablece tu contraseña',
     'reset.intro' => 'Usa este código para restablecer tu contraseña:',
+    'email_change.subject' => 'Confirma tu nueva dirección de correo',
+    'email_change.heading' => 'Confirma tu nueva dirección de correo',
+    'email_change.intro' => 'Un administrador cambió la dirección de correo de tu cuenta de {app} a esta dirección. Para confirmarla, inicia sesión con tu dirección actual e introduce este código en la página Cuenta. Hasta entonces, tu dirección actual sigue activa.',
     'greeting' => 'Hola, {name}:',
     'code_line' => 'Código: {code}',
     'expires' => [

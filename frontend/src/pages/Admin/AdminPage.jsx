@@ -25,6 +25,13 @@ const SECTIONS = {
 };
 
 const isActive = (u) => Number(u.is_active ?? 1) === 1;
+// Deleted (anonymised) accounts are kept for audit integrity and can no longer be changed (T5-19).
+const isDeleted = (u) => Boolean(u?.deleted_at);
+function StatusPill({ user: u }) {
+  const t = useT();
+  if (isDeleted(u)) return <span className="badge badge-neutral">{t('admin.users.deletedBadge')}</span>;
+  return <span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? t('admin.active') : t('admin.disabled')}</span>;
+}
 
 function ErrorBox({ error, onRetry }) {
   const { t, te } = useI18n();
@@ -108,9 +115,10 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
     setSaving(true);
     setError('');
     try {
-      await postJson('admin_update_user.php', { user_id: details.user.id, ...form });
+      const res = await postJson('admin_update_user.php', { user_id: details.user.id, ...form });
       setEditing(false);
-      setSaved(t('admin.details.updated'));
+      // T5-08: a changed address is pending until the user confirms it.
+      setSaved(res.email_sent === true ? t('admin.details.emailPendingSaved') : res.email_sent === false ? t('admin.details.emailPendingFailed') : t('admin.details.updated'));
       await load();
       onChanged();
     } catch (err) {
@@ -135,7 +143,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
       ) : (
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.close')}</button>
-          <button type="button" className="btn btn-primary" onClick={startEdit}><Icon name="pen" size={16} /> {t('admin.details.edit')}</button>
+          {!isDeleted(u) && <button type="button" className="btn btn-primary" onClick={startEdit}><Icon name="pen" size={16} /> {t('admin.details.edit')}</button>}
         </>
       ))}
     >
@@ -145,7 +153,7 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
       {u && editing && (
         <div className="form-grid">
           <Field label={t('auth.name')} htmlFor="eu-name"><input id="eu-name" className="input" dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label={t('auth.email')} htmlFor="eu-email"><input id="eu-email" type="email" dir="ltr" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+          <Field label={t('auth.email')} htmlFor="eu-email" hint={t('admin.details.emailHint')}><input id="eu-email" type="email" dir="ltr" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} aria-describedby="eu-email-hint" /></Field>
           <Field label={t('dash.profile.role')} htmlFor="eu-role" hint={self ? t('admin.details.selfRole') : undefined}>
             <select id="eu-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               <option value="user">{t('role.user')}</option>
@@ -162,11 +170,13 @@ function UserDetails({ userId, currentUserId, onClose, onChanged }) {
       )}
       {u && !editing && (
         <>
+          {isDeleted(u) && <Alert tone="info">{t('admin.details.deletedNote')}</Alert>}
           <dl className="detail-list detail-list-2">
             <div><dt>{t('auth.name')}</dt><dd dir="auto">{u.name}</dd></div>
             <div><dt>{t('auth.email')}</dt><dd className="break-all" dir="ltr">{u.email}</dd></div>
+            {u.pending_email && <div data-testid="admin-pending-email"><dt>{t('admin.details.pendingEmail')}</dt><dd className="break-all" dir="ltr">{u.pending_email}</dd></div>}
             <div><dt>{t('dash.profile.role')}</dt><dd><span className={`badge ${u.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{t(`role.${u.role}`)}</span></dd></div>
-            <div><dt>{t('dash.col.status')}</dt><dd><span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? t('admin.active') : t('admin.disabled')}</span></dd></div>
+            <div><dt>{t('dash.col.status')}</dt><dd><StatusPill user={u} /></dd></div>
             <div><dt>{t('dash.col.created')}</dt><dd>{formatDateTime(u.created_at)}</dd></div>
             <div><dt>{t('admin.details.verified')}</dt><dd>{Number(u.email_verified) === 1 ? t('common.yes') : t('common.no')}</dd></div>
           </dl>
@@ -276,10 +286,10 @@ function Users({ currentUser }) {
                       </span>
                     </td>
                     <td data-label={t('dash.profile.role')}><span className={`badge ${u.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{t(`role.${u.role}`)}</span></td>
-                    <td data-label={t('dash.col.status')}><span className={`badge ${isActive(u) ? 'badge-success' : 'badge-error'}`}>{isActive(u) ? t('admin.active') : t('admin.disabled')}</span></td>
+                    <td data-label={t('dash.col.status')}><StatusPill user={u} /></td>
                     <td data-label={t('admin.col.joined')}>{formatDateTime(u.created_at)}</td>
                     <td className="cell-actions">
-                      {!self && (
+                      {!self && !isDeleted(u) && (
                         <>
                           <button type="button" className="btn btn-secondary btn-sm" disabled={busy === u.id} onClick={() => setConfirm({ type: 'role', user: u })}>
                             {busy === u.id ? t('admin.users.updating') : u.role === 'admin' ? t('admin.users.makeUser') : t('admin.users.makeAdmin')}

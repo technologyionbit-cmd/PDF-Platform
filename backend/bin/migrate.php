@@ -108,6 +108,14 @@ $columns = [
         // so existing users keep their device/browser language until they pick one.
         // Adding a language later: extend this ENUM with ALTER TABLE ... MODIFY COLUMN.
         'preferred_language' => "ENUM('en','ar','fr','es') NULL DEFAULT NULL",
+        // Task 6 (T5-08): admin-initiated e-mail change awaiting confirmation.
+        'pending_email' => 'VARCHAR(190) NULL',
+        'pending_email_code' => 'VARCHAR(255) NULL',
+        'pending_email_expires_at' => 'DATETIME NULL',
+        'pending_email_attempts' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'pending_email_sent_at' => 'DATETIME(3) NULL',
+        // Task 6 (T5-19): deleted accounts are anonymised, not removed (audit integrity).
+        'deleted_at' => 'DATETIME NULL',
     ],
     'tools' => [
         'category' => 'VARCHAR(50) NULL',
@@ -195,6 +203,7 @@ if (!$dryRun && table_exists($pdo, 'schema_migrations')) {
     $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_10_task_0_5']);
     $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_11_task_4_phase_1']);
     $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_11_task_4_phase_2']);
+    $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (?)')->execute(['2026_11_12_task_6']);
 }
 
 out($changes === 0 ? 'Schema is up to date.' : ($dryRun ? "{$changes} change(s) pending." : "{$changes} change(s) applied."));

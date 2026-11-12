@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS users (
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     -- Interface / e-mail language chosen by the user; NULL = never chosen (Task 4 Phase 2).
     preferred_language ENUM('en','ar','fr','es') NULL DEFAULT NULL,
+    -- Admin-initiated e-mail change awaiting confirmation by the new address (Task 6, T5-08).
+    pending_email VARCHAR(190) NULL,
+    pending_email_code VARCHAR(255) NULL,
+    pending_email_expires_at DATETIME NULL,
+    pending_email_attempts INT UNSIGNED NOT NULL DEFAULT 0,
+    pending_email_sent_at DATETIME(3) NULL,
+    -- Set when the account was deleted and anonymised (Task 6, T5-19); the row is kept for audit integrity.
+    deleted_at DATETIME NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

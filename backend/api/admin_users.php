@@ -15,6 +15,7 @@ try {
     
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     if ($page < 1) $page = 1;
+    $page = min($page, 1000000); // bounded offset, as in lib/listing.php
     $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 10;
     if ($limit < 1) $limit = 10;
     if ($limit > 100) $limit = 100;
@@ -36,7 +37,8 @@ try {
     $total_pages = ceil($total / $limit);
     if ($total_pages == 0) $total_pages = 1;
     
-    $sql = "SELECT id, name, email, role, created_at, is_active FROM users $whereClause ORDER BY created_at DESC LIMIT :limit OFFSET :offset";
+    $extra = fh_account_columns_ready($pdo) ? ", pending_email, deleted_at" : ", NULL AS pending_email, NULL AS deleted_at";
+    $sql = "SELECT id, name, email, role, created_at, is_active{$extra} FROM users $whereClause ORDER BY created_at DESC LIMIT :limit OFFSET :offset";
     $stmt = $pdo->prepare($sql);
     
     if ($search !== '') {

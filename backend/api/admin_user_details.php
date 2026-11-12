@@ -19,7 +19,8 @@ try {
     $user_id = (int)$_GET['user_id'];
     
     // 1. Get User Basic Info
-    $stmt = $pdo->prepare("SELECT id, name, email, role, is_active, created_at, email_verified FROM users WHERE id = ?");
+    $extra = fh_account_columns_ready($pdo) ? ", pending_email, deleted_at" : ", NULL AS pending_email, NULL AS deleted_at";
+    $stmt = $pdo->prepare("SELECT id, name, email, role, is_active, created_at, email_verified{$extra} FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
     

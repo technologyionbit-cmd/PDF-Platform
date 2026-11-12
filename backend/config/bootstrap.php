@@ -122,6 +122,7 @@ require_once FH_BACKEND_DIR . '/lib/process.php';
 require_once FH_BACKEND_DIR . '/lib/limits.php';
 require_once FH_BACKEND_DIR . '/lib/i18n.php';
 require_once FH_BACKEND_DIR . '/lib/listing.php';
+require_once FH_BACKEND_DIR . '/lib/account.php';
 require_once FH_BACKEND_DIR . '/lib/pdf_normalizer.php';
 require_once FH_BACKEND_DIR . '/api/auth_middleware.php';
 require_once FH_BACKEND_DIR . '/api/processing_helper.php';

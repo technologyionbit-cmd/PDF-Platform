@@ -3,6 +3,7 @@ import AppLayout, { PageHeader } from '../../layouts/AppLayout';
 import Icon from '../../components/common/Icon';
 import ToolArt from '../../components/illustrations/ToolArt';
 import { Alert, ConfirmDialog, EmptyState, Field, PageLoader, Pagination, Spinner, StatusBadge } from '../../components/common/ui';
+import PasswordField from '../../components/auth/PasswordField';
 import { ThemeSegmented, LanguageSelect } from '../../components/navigation/Controls';
 import { useAuth } from '../../context/AuthContext';
 import useApi from '../../hooks/useApi';
@@ -97,19 +98,19 @@ function ListPager({ data, page, onChange, loading, anchorRef }) {
 }
 
 // ------------------------------------------------------------------ Overview
-function Overview({ user, notifications }) {
+const OVERVIEW_NOTIF_PARAMS = { page: 1, per_page: 5 };
+
+function Overview({ user, notifications, unread }) {
   const t = useT();
   // Only the 5 newest rows plus server-side counts (never the whole history).
   const files = useApi('my_files.php', { page: 1, per_page: 5 });
   const history = useApi('history.php', { page: 1, per_page: 5 });
   const fileList = files.data?.files || [];
   const jobs = history.data?.jobs || [];
-  const notes = notifications.data?.notifications || [];
   const fileCount = Number(files.data?.total_all ?? 0);
   const storage = Number(files.data?.storage?.used_bytes ?? 0);
   const completed = Number(history.data?.counts?.completed ?? 0);
   const failed = Number(history.data?.counts?.failed ?? 0);
-  const unread = notes.filter((n) => Number(n.is_read) !== 1).length;
   const first = (user.name || '').split(/\s+/)[0] || '';
   const loading = files.loading || history.loading || notifications.loading;
   return (
@@ -458,39 +459,95 @@ function History() {
 }
 
 // ------------------------------------------------------------------ Notifications
-function Notifications({ notifications }) {
-  const { t, tm } = useI18n();
+// Server-side paging, filters and unread count (T5-03): every notification is reachable and the
+// counts cover all of them, not only the rows on screen. Read state is stored on the server.
+function Notifications({ unreadCount, onCountChange }) {
+  const { t, tm, te } = useI18n();
   const [filter, setFilter] = useState('all');
-  const list = notifications.data?.notifications || [];
-  const shown = list.filter((n) => filter === 'all' || (filter === 'unread' ? Number(n.is_read) !== 1 : n.type === filter));
+  const [page, setPage] = usePageParam();
+  const [busy, setBusy] = useState(null);
+  const [message, setMessage] = useState(null);
+  const anchor = useRef(null);
+  const params = useMemo(() => ({ page, per_page: PER_PAGE, filter }), [page, filter]);
+  const notifications = useApi('notifications.php', params);
+  const data = notifications.data;
+  useClampPage(data, page, setPage);
+  const list = data?.notifications || [];
+  const unread = Number(data?.unread_count ?? unreadCount ?? 0);
+  const everEmpty = filter === 'all' && Number(data?.total ?? 0) === 0;
   const filters = [['all', t('dash.all')], ['unread', t('dash.notif.unread')], ['success', t('dash.notif.success')], ['error', t('dash.notif.errors')], ['warning', t('dash.notif.warnings')], ['info', t('dash.notif.info')]];
+  const chooseFilter = (v) => { setFilter(v); if (page !== 1) setPage(1); };
+
+  const act = async (body, key) => {
+    setBusy(key);
+    setMessage(null);
+    try {
+      const res = await postJson('notifications.php', body);
+      onCountChange?.(Number(res.unread_count ?? 0));
+      if (body.action === 'read_all') setMessage({ tone: 'success', text: t('dash.notif.allRead') });
+      notifications.reload();
+    } catch (err) {
+      setMessage({ tone: 'error', text: te(err) || t('dash.notif.actionFailed') });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <>
-      <PageHeader title={t('nav.notifications')} description={t('dash.notif.sub')} />
-      <LoadState loading={notifications.loading && !notifications.data} error={!notifications.data && notifications.error} onRetry={notifications.reload}>
-        {list.length === 0 ? (
+      <PageHeader
+        title={t('nav.notifications')}
+        description={t('dash.notif.sub')}
+        actions={unread > 0 && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => act({ action: 'read_all' }, 'all')} disabled={busy !== null} data-testid="notif-read-all">
+            {busy === 'all' ? <Spinner size={15} /> : <Icon name="check-circle" size={16} />} {t('dash.notif.markAllRead')}
+          </button>
+        )}
+      />
+      {message && <Alert tone={message.tone} onClose={() => setMessage(null)}>{message.text}</Alert>}
+      <LoadState loading={notifications.loading && !data} error={!data && notifications.error} onRetry={notifications.reload}>
+        {everEmpty ? (
           <EmptyState art="notifications" title={t('dash.notif.empty')}>{t('dash.notif.emptyText')}</EmptyState>
         ) : (
           <>
-            <div className="chip-row" role="group" aria-label={t('dash.notif.filter')}>
-              {filters.map(([v, l]) => (
-                <button key={v} type="button" data-filter={v} className={`chip ${filter === v ? 'is-active' : ''}`} aria-pressed={filter === v} onClick={() => setFilter(v)}>{l}</button>
-              ))}
-            </div>
-            {shown.length === 0 ? <EmptyState art="notifications" title={t('dash.notif.nothing')} /> : (
-              <ul className="notif-list">
-                {shown.map((n) => (
-                  <li key={n.id} className={`notif notif-${n.type} ${Number(n.is_read) === 1 ? '' : 'is-unread'}`}>
-                    <span className="notif-icon"><Icon name={NOTIF_ICON[n.type] || 'info'} size={20} /></span>
-                    <div className="notif-body">
-                      <h3 dir="auto">{tm(n.title)}{Number(n.is_read) !== 1 && <span className="visually-hidden"> {t('dash.notif.unreadMarker')}</span>}</h3>
-                      <p dir="auto">{tm(n.message)}</p>
-                      <time dateTime={parseServerDate(n.created_at)?.toISOString()}>{formatRelative(n.created_at)}</time>
-                    </div>
-                  </li>
+            <div className="table-toolbar" ref={anchor}>
+              <div className="chip-row" role="group" aria-label={t('dash.notif.filter')}>
+                {filters.map(([v, l]) => (
+                  <button key={v} type="button" data-filter={v} className={`chip ${filter === v ? 'is-active' : ''}`} aria-pressed={filter === v} onClick={() => chooseFilter(v)}>{l}</button>
                 ))}
+              </div>
+            </div>
+            <p className="table-count" aria-live="polite" data-testid="notif-unread-count">{t('dash.notif.unreadCount', { count: unread })}{notifications.loading && <> <Spinner size={13} /></>}</p>
+            {list.length === 0 ? <EmptyState art="notifications" title={t('dash.notif.nothing')} /> : (
+              <ul className="notif-list" aria-busy={notifications.loading || undefined}>
+                {list.map((n) => {
+                  const isRead = Number(n.is_read) === 1;
+                  const title = tm(n.title);
+                  return (
+                    <li key={n.id} className={`notif notif-${n.type} ${isRead ? '' : 'is-unread'}`} data-testid="notif-item">
+                      <span className="notif-icon"><Icon name={NOTIF_ICON[n.type] || 'info'} size={20} /></span>
+                      <div className="notif-body">
+                        <h3 dir="auto">{title}{!isRead && <span className="visually-hidden"> {t('dash.notif.unreadMarker')}</span>}</h3>
+                        <p dir="auto">{tm(n.message)}</p>
+                        <time dateTime={parseServerDate(n.created_at)?.toISOString()}>{formatRelative(n.created_at)}</time>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm notif-toggle"
+                        onClick={() => act({ action: isRead ? 'unread' : 'read', id: n.id }, n.id)}
+                        disabled={busy !== null}
+                        aria-label={t(isRead ? 'dash.notif.markUnreadLabel' : 'dash.notif.markReadLabel', { title })}
+                        data-testid="notif-toggle"
+                      >
+                        {busy === n.id ? <Spinner size={13} /> : <Icon name={isRead ? 'bell' : 'check'} size={15} />}
+                        <span className="notif-toggle-text">{t(isRead ? 'dash.notif.markUnread' : 'dash.notif.markRead')}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
+            <ListPager data={data} page={page} onChange={setPage} loading={notifications.loading} anchorRef={anchor} />
           </>
         )}
       </LoadState>
@@ -499,43 +556,243 @@ function Notifications({ notifications }) {
 }
 
 // ------------------------------------------------------------------ Profile
-function Profile({ user }) {
-  const t = useT();
+// Account settings (T5-04): name, password, devices, deletion, plus the confirmation of an
+// e-mail change made by an administrator (T5-08). All changes go through the account_* API.
+function useNotice() {
+  const [notice, setNotice] = useState(null);
+  const node = notice && <Alert tone={notice.tone} onClose={() => setNotice(null)}>{notice.text}</Alert>;
+  return [node, setNotice];
+}
+
+function PendingEmailCard({ user, onDone }) {
+  const { t, te } = useI18n();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [notice, setNotice] = useNotice();
+  const send = async (action) => {
+    setBusy(action);
+    setNotice(null);
+    const pending = user.pending_email;
+    try {
+      await postJson('account_email.php', action === 'verify' ? { action, code } : { action });
+      if (action === 'resend') setNotice({ tone: 'success', text: t('dash.profile.pendingResent', { email: pending }) });
+      else onDone(action === 'verify' ? t('dash.profile.pendingConfirmed', { email: pending }) : t('dash.profile.pendingCancelled', { email: user.email }));
+    } catch (err) {
+      setNotice({ tone: 'error', text: te(err) });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="card card-attention settings-wide" aria-labelledby="pending-title" data-testid="pending-email">
+      <h2 id="pending-title" className="card-title"><Icon name="mail" size={18} /> {t('dash.profile.pendingTitle')}</h2>
+      <p className="card-text">{t('dash.profile.pendingText', { email: user.pending_email, current: user.email })}</p>
+      {notice}
+      <form className="inline-form" onSubmit={(e) => { e.preventDefault(); send('verify'); }}>
+        <Field label={t('dash.profile.pendingCode')} htmlFor="pending-code">
+          <input id="pending-code" className="input input-code" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+        </Field>
+        <button type="submit" className="btn btn-primary" disabled={busy !== null || code.length !== 6}>{busy === 'verify' && <Spinner size={15} />} {t('dash.profile.pendingConfirm')}</button>
+      </form>
+      <div className="btn-row">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => send('resend')} disabled={busy !== null}>{busy === 'resend' && <Spinner size={13} />} {t('dash.profile.pendingResend')}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => send('cancel')} disabled={busy !== null}>{busy === 'cancel' && <Spinner size={13} />} {t('dash.profile.pendingCancel')}</button>
+      </div>
+    </section>
+  );
+}
+
+function NameForm({ user, onSaved }) {
+  const { t, te } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(user.name || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (!editing) {
+    return <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setName(user.name || ''); setError(null); setEditing(true); }} data-testid="edit-name"><Icon name="pen" size={15} /> {t('dash.profile.editName')}</button>;
+  }
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await postJson('account_profile.php', { name });
+      setEditing(false);
+      onSaved(t('dash.profile.nameSaved'));
+    } catch (err) {
+      setError(te(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="inline-form" onSubmit={submit}>
+      <Field label={t('auth.name')} htmlFor="account-name" error={error}>
+        <input id="account-name" className="input" dir="auto" autoComplete="name" maxLength={100} required value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(error) || undefined} />
+      </Field>
+      <div className="btn-row">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !name.trim()}>{busy && <Spinner size={13} />} {t('dash.profile.saveName')}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)} disabled={busy}>{t('common.cancel')}</button>
+      </div>
+    </form>
+  );
+}
+
+function PasswordForm() {
+  const { t, te } = useI18n();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useNotice();
+  const submit = async (e) => {
+    e.preventDefault();
+    setNotice(null);
+    if (next !== confirm) { setNotice({ tone: 'error', text: t('errc.passwords_mismatch') }); return; }
+    setBusy(true);
+    try {
+      await postJson('account_password.php', { current_password: current, new_password: next });
+      setCurrent(''); setNext(''); setConfirm('');
+      setNotice({ tone: 'success', text: t('dash.profile.passwordChanged') });
+    } catch (err) {
+      setNotice({ tone: 'error', text: te(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} data-testid="password-form">
+      {notice}
+      <PasswordField id="pw-current" label={t('dash.profile.currentPassword')} value={current} onChange={setCurrent} autoComplete="current-password" maxLength={72}
+        labelAction={<Link to="/forgot-password" className="field-label-link">{t('dash.profile.forgot')}</Link>} />
+      <PasswordField id="pw-new" label={t('dash.profile.newPassword')} value={next} onChange={setNext} autoComplete="new-password" minLength={8} maxLength={72} hint={t('auth.passwordHint')} />
+      <PasswordField id="pw-confirm" label={t('dash.profile.confirmPassword')} value={confirm} onChange={setConfirm} autoComplete="new-password" minLength={8} maxLength={72} />
+      <button type="submit" className="btn btn-primary" disabled={busy || !current || next.length < 8 || !confirm}>{busy ? <Spinner size={15} /> : <Icon name="key" size={16} />} {t('dash.profile.passwordSave')}</button>
+      <p className="option-hint option-hint-after">{t('dash.profile.resetText')}</p>
+    </form>
+  );
+}
+
+function Devices() {
+  const { t, te } = useI18n();
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const sessions = useApi('account_sessions.php');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useNotice();
+  const others = Number(sessions.data?.other_sessions ?? 0);
+  const signOutOthers = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await postJson('account_sessions.php', {});
+      setNotice({ tone: 'success', text: t('dash.profile.signedOutOthers', { count: Number(res.signed_out ?? 0) }) });
+      sessions.reload();
+    } catch (err) {
+      setNotice({ tone: 'error', text: te(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {notice}
+      <p className="card-text" data-testid="devices-count">{sessions.data ? t('dash.profile.devicesOther', { count: others }) : <Spinner size={14} />}</p>
+      <div className="btn-row">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={signOutOthers} disabled={busy || !sessions.data || others === 0} data-testid="sign-out-others">
+          {busy ? <Spinner size={13} /> : <Icon name="shield" size={15} />} {t('dash.profile.signOutOthers')}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={async () => { await logout(); navigate('/'); }}><Icon name="log-out" size={15} /> {t('nav.logout')}</button>
+      </div>
+    </>
+  );
+}
+
+function DeleteAccount({ user }) {
+  const { t, te } = useI18n();
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const close = () => { if (!busy) { setOpen(false); setPassword(''); setTyped(''); setError(null); } };
+  const matches = typed.trim().toLowerCase() === String(user.email || '').toLowerCase();
+  const submit = async () => {
+    if (!password || !matches) { setError(t('dash.profile.deleteFields')); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await postJson('account_delete.php', { password, confirm: typed });
+      setUser(null);
+      navigate('/');
+    } catch (err) {
+      setError(te(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <p className="card-text">{t('dash.profile.deleteText')}</p>
+      <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => setOpen(true)} data-testid="delete-account"><Icon name="trash" size={15} /> {t('dash.profile.deleteButton')}</button>
+      <ConfirmDialog open={open} title={t('dash.profile.deleteConfirmTitle')} confirmLabel={t('dash.profile.deleteConfirmButton')} busy={busy} onConfirm={submit} onCancel={close}>
+        <p>{t('dash.profile.deleteConfirmText')}</p>
+        {error && <Alert tone="error">{error}</Alert>}
+        <PasswordField id="delete-password" label={t('dash.profile.deletePassword')} value={password} onChange={setPassword} autoComplete="current-password" maxLength={72} />
+        <Field label={t('dash.profile.deleteTypeEmail')} htmlFor="delete-email" hint={user.email}>
+          <input id="delete-email" className="input" dir="ltr" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} aria-describedby="delete-email-hint" />
+        </Field>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function Profile({ user }) {
+  const t = useT();
+  const { refresh } = useAuth();
+  const [notice, setNotice] = useNotice();
+  const done = async (text) => { await refresh(); setNotice({ tone: 'success', text }); };
   return (
     <>
       <PageHeader title={t('dash.account')} description={t('dash.profile.sub')} />
+      {notice}
       <div className="settings-grid">
+        {user.pending_email && <PendingEmailCard user={user} onDone={done} />}
         <section className="card" aria-labelledby="profile-title">
           <h2 id="profile-title" className="card-title">{t('dash.profile.title')}</h2>
           <div className="profile-head">
             <span className="avatar avatar-lg" aria-hidden="true">{(user.name || user.email || '?').trim()[0].toUpperCase()}</span>
-            <div>
-              <p className="profile-name">{user.name}</p>
-              <p className="profile-email" dir="ltr">{user.email}</p>
+            <div className="min-w-0">
+              <p className="profile-name" dir="auto">{user.name}</p>
+              <p className="profile-email break-all" dir="ltr">{user.email}</p>
             </div>
           </div>
           <dl className="detail-list">
-            <div><dt>{t('auth.name')}</dt><dd>{user.name}</dd></div>
+            <div><dt>{t('auth.name')}</dt><dd dir="auto">{user.name}</dd></div>
             <div><dt>{t('auth.email')}</dt><dd className="break-all" dir="ltr">{user.email}</dd></div>
             <div><dt>{t('dash.profile.role')}</dt><dd><span className={`badge ${user.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>{t(`role.${user.role}`)}</span></dd></div>
           </dl>
+          <NameForm user={user} onSaved={done} />
         </section>
         <section className="card" aria-labelledby="prefs-title">
           <h2 id="prefs-title" className="card-title">{t('dash.profile.prefs')}</h2>
           <ThemeSegmented name="theme-settings" />
-          <p className="option-hint">{t('dash.profile.savedHere')}</p>
+          <p className="option-hint" data-testid="theme-hint">{t('dash.profile.savedHere')}</p>
           <Field label={t('lang.label')}><LanguageSelect /></Field>
-          <p className="option-hint">{t('dash.profile.savedHere')}</p>
+          <p className="option-hint" data-testid="language-hint">{t('dash.profile.langHint')}</p>
         </section>
         <section className="card" aria-labelledby="security-title">
-          <h2 id="security-title" className="card-title">{t('dash.profile.security')}</h2>
-          <p className="card-text">{t('dash.profile.resetText')}</p>
-          <Link to="/forgot-password" className="btn btn-secondary"><Icon name="key" size={17} /> {t('auth.reset.title')}</Link>
-          <div className="divider" />
-          <p className="card-text">{t('dash.profile.signedIn')}</p>
-          <button type="button" className="btn btn-ghost" onClick={async () => { await logout(); navigate('/'); }}><Icon name="log-out" size={17} /> {t('nav.logout')}</button>
+          <h2 id="security-title" className="card-title">{t('dash.profile.passwordTitle')}</h2>
+          <PasswordForm />
+        </section>
+        <section className="card" aria-labelledby="devices-title">
+          <h2 id="devices-title" className="card-title">{t('dash.profile.devicesTitle')}</h2>
+          <Devices />
+        </section>
+        <section className="card card-danger" aria-labelledby="delete-title">
+          <h2 id="delete-title" className="card-title">{t('dash.profile.deleteTitle')}</h2>
+          <DeleteAccount user={user} />
         </section>
       </div>
     </>
@@ -547,10 +804,15 @@ export default function DashboardPage({ section = 'overview' }) {
   const { user, isAdmin } = useAuth();
   const meta = SECTIONS[section];
   useDocumentTitle(meta ? t(meta.titleKey) : t('nav.dashboard'), t('meta.desc.dashboard'));
-  // Overview, My Files and History load their own (paged) data; see usePageParam above.
-  const notifications = useApi('notifications.php', null, { enabled: Boolean(meta) });
+  // Overview, My Files, History and Notifications load their own (paged) data; see usePageParam
+  // above. This request only provides the newest notifications for the overview and the server's
+  // unread count (over ALL notifications) for the badge.
+  const notifications = useApi('notifications.php', OVERVIEW_NOTIF_PARAMS, { enabled: Boolean(meta) });
+  const [unreadOverride, setUnreadOverride] = useState(null);
+  const serverUnread = notifications.data?.unread_count;
+  useEffect(() => { setUnreadOverride(null); }, [serverUnread]); // eslint-disable-line react-hooks/set-state-in-effect
   if (!meta) return <NotFoundPage />;
-  const unread = (notifications.data?.notifications || []).filter((n) => Number(n.is_read) !== 1).length;
+  const unread = Number(unreadOverride ?? serverUnread ?? 0);
   const nav = [
     { to: '/dashboard', label: t('dash.overview'), icon: 'grid', end: true },
     { to: '/dashboard/files', label: t('nav.myFiles'), icon: 'folder' },
@@ -561,10 +823,10 @@ export default function DashboardPage({ section = 'overview' }) {
   const footerNav = isAdmin ? [{ to: '/admin', label: t('nav.adminPanel'), icon: 'shield' }] : null;
   return (
     <AppLayout label={t('nav.dashboard')} nav={nav} footerNav={footerNav}>
-      {section === 'overview' && <Overview user={user} notifications={notifications} />}
+      {section === 'overview' && <Overview user={user} notifications={notifications} unread={unread} />}
       {section === 'files' && <Files />}
       {section === 'history' && <History />}
-      {section === 'notifications' && <Notifications notifications={notifications} />}
+      {section === 'notifications' && <Notifications unreadCount={unread} onCountChange={setUnreadOverride} />}
       {section === 'profile' && <Profile user={user} />}
     </AppLayout>
   );

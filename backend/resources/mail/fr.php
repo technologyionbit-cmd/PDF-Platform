@@ -7,6 +7,9 @@ return [
     'reset.subject' => 'Réinitialisez votre mot de passe',
     'reset.heading' => 'Réinitialisez votre mot de passe',
     'reset.intro' => 'Utilisez ce code pour réinitialiser votre mot de passe :',
+    'email_change.subject' => 'Confirmez votre nouvelle adresse e-mail',
+    'email_change.heading' => 'Confirmez votre nouvelle adresse e-mail',
+    'email_change.intro' => 'Un administrateur a remplacé l’adresse e-mail de votre compte {app} par celle-ci. Pour la confirmer, connectez-vous avec votre adresse actuelle et saisissez ce code sur la page Compte. D’ici là, votre adresse actuelle reste active.',
     'greeting' => 'Bonjour {name},',
     'code_line' => 'Code : {code}',
     'expires' => [

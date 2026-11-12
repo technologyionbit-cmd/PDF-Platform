@@ -53,6 +53,12 @@ const FH_ERROR_CODES = [
     'target_user_disabled' => [400, 'Cannot send notification to a disabled user.'],
     'language_invalid' => [400, 'This language is not supported.'],
     'preference_not_saved' => [503, 'Your preference could not be saved right now. Please try again later.'],
+    // Account self-service (Task 6)
+    'current_password_wrong' => [400, 'Your current password is incorrect.'],
+    'confirmation_mismatch' => [400, 'The confirmation does not match your e-mail address.'],
+    'last_admin' => [409, 'You are the only administrator. Make another user an administrator before deleting your account.'],
+    'email_change_none' => [409, 'There is no pending e-mail change.'],
+    'account_deleted' => [400, 'This account has been deleted.'],
     // Rate limiting / quotas
     'rate_limited' => [429, 'Too many attempts. Please try again later.'],
     'job_limit_hourly' => [429, 'You have reached the limit of {limit} processing jobs per hour. Please try again in {minutes} minute(s).'],
