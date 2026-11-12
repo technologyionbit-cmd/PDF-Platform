@@ -121,7 +121,7 @@ const FH_ERROR_PATTERNS = [
     ['^(Invalid or expired (verification|reset) code|Verification code has expired)', 'code_invalid_or_expired'],
     ['^Too many incorrect attempts', 'code_attempts_exceeded'],
     ['^This email address is already verified', 'already_verified'],
-    ['^Please wait (?P<seconds>\d+) seconds', 'resend_cooldown'],
+    ['^Please wait (?P<seconds>\d+) seconds?', 'resend_cooldown'],
     ['^The verification email could not be sent', 'mail_failed'],
     ['^Google sign-in is not configured', 'google_not_configured'],
     ['^This email is linked to a different Google account', 'google_account_conflict'],
@@ -273,6 +273,13 @@ function fh_api_output_filter(string $buffer, int $phase): string
             }
         } else {
             [$code, $params] = fh_error_code_for_message((string)($data['message'] ?? ''));
+            // Legacy endpoints answer every caught exception with 500, including problems
+            // with the user's input (e.g. merge + an encrypted PDF). When the derived code
+            // is a client error, use its canonical 4xx status; real server faults stay 500.
+            $canonical = FH_ERROR_CODES[$code][0] ?? 500;
+            if (!headers_sent() && http_response_code() === 500 && $canonical >= 400 && $canonical < 500) {
+                http_response_code($canonical);
+            }
         }
         $data['error_code'] = $code;
         if ($params) {

@@ -101,7 +101,7 @@ $columns = [
         'verification_code' => 'VARCHAR(255) NULL',
         'verification_expires_at' => 'DATETIME NULL',
         'verification_attempts' => 'INT UNSIGNED NOT NULL DEFAULT 0',
-        'verification_sent_at' => 'DATETIME NULL',
+        'verification_sent_at' => 'DATETIME(3) NULL',
         'is_active' => 'TINYINT(1) NOT NULL DEFAULT 1',
         'created_at' => 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP',
         // Task 4 Phase 2: NULL for every existing account (no language was ever chosen),
@@ -147,6 +147,22 @@ foreach ($columns as $table => $defs) {
                 $run("UPDATE `users` SET `email_verified` = 1", "mark pre-existing users as verified");
             }
         }
+    }
+}
+
+// 2b. Precision widenings (lossless: existing values keep their exact value)
+$widen = [
+    // Task 6 (T5-18): an exact resend cooldown needs sub-second timestamps.
+    ['users', 'verification_sent_at', 3, 'DATETIME(3) NULL'],
+];
+foreach ($widen as [$table, $column, $precision, $definition]) {
+    if (!table_exists($pdo, $table) || !column_exists($pdo, $table, $column)) {
+        continue;
+    }
+    $stmt = $pdo->prepare('SELECT DATETIME_PRECISION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+    $stmt->execute([$table, $column]);
+    if ((int)$stmt->fetchColumn() < $precision) {
+        $run("ALTER TABLE `{$table}` MODIFY COLUMN `{$column}` {$definition}", "widen {$table}.{$column} to {$definition}");
     }
 }
 

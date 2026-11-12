@@ -17,6 +17,7 @@ function createProcessingJob($pdo, $userId, $toolSlug, $operationType) {
     // Rate limits, concurrency and storage quota (lib/limits.php). Rejections exit with
     // a 429/507 error code before any job row exists.
     $lock = fh_processing_guard($pdo, (int)$userId, (string)$toolSlug);
+    $operationType = fh_job_label($operationType);
     try {
         $stmt = $pdo->prepare("
             INSERT INTO processing_jobs (user_id, tool_id, status, operation_type, started_at)
@@ -68,6 +69,20 @@ function fh_track_open_job(PDO $pdo, int $jobId): void
             }
         }
     });
+}
+
+/**
+ * processing_jobs.operation_type is a display label (usually the input file name):
+ * valid UTF-8, no control characters, at most 255 characters (the column size).
+ */
+function fh_job_label($label): ?string
+{
+    if ($label === null) {
+        return null;
+    }
+    $label = mb_scrub((string)$label, 'UTF-8');
+    $label = trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $label));
+    return $label === '' ? null : mb_substr($label, 0, 255, 'UTF-8');
 }
 
 function createNotification($pdo, $user_id, $title, $message, $type) {

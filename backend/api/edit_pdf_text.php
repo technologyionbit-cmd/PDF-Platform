@@ -6,6 +6,74 @@ require_once __DIR__ . '/processing_helper.php';
 
 setCorsHeaders();
 
+/**
+ * Validated list of text edits (Task 6, T5-05). Each edit:
+ *   page (int >= 1); x, y, width, height in PDF points (width/height >= 0, |value| <= 14400);
+ *   text (string, max 2000 characters); fontSize (default 12; drawn clamped to 1-400);
+ *   bg / txtColor ({r,g,b} integers 0-255, defaults white / black).
+ * Anything else is a 400 option_invalid before a processing job exists. An empty list is
+ * refused as well: there is nothing to edit.
+ */
+function fh_edit_text_modifications($raw): array
+{
+    $invalid = static function (): void {
+        fh_api_error('option_invalid');
+    };
+    if (!is_string($raw) || strlen($raw) > 1000000) {
+        $invalid();
+    }
+    $list = json_decode($raw, true);
+    if (!is_array($list) || $list === [] || !array_is_list($list) || count($list) > 500) {
+        $invalid();
+    }
+    $num = static function ($v, float $min, float $max) use ($invalid): float {
+        if ((!is_int($v) && !is_float($v)) || !is_finite((float)$v) || $v < $min || $v > $max) {
+            $invalid();
+        }
+        return (float)$v;
+    };
+    $color = static function ($c, array $default) use ($invalid): array {
+        if ($c === null) {
+            return $default;
+        }
+        if (!is_array($c)) {
+            $invalid();
+        }
+        $out = [];
+        foreach (['r', 'g', 'b'] as $k) {
+            $v = $c[$k] ?? null;
+            if ((!is_int($v) && !(is_float($v) && floor($v) === $v)) || $v < 0 || $v > 255) {
+                $invalid();
+            }
+            $out[$k] = (int)$v;
+        }
+        return $out;
+    };
+    $clean = [];
+    foreach ($list as $mod) {
+        if (!is_array($mod) || !isset($mod['page']) || !is_int($mod['page']) || $mod['page'] < 1) {
+            $invalid();
+        }
+        $text = $mod['text'] ?? '';
+        if (!is_string($text) || !mb_check_encoding($text, 'UTF-8') || mb_strlen($text) > 2000) {
+            $invalid();
+        }
+        $clean[] = [
+            'page' => $mod['page'],
+            'x' => $num($mod['x'] ?? null, -14400, 14400),
+            'y' => $num($mod['y'] ?? null, -14400, 14400),
+            'width' => $num($mod['width'] ?? null, 0, 14400),
+            'height' => $num($mod['height'] ?? null, 0, 14400),
+            'text' => $text,
+            // Glyph-height based sizes can be below 1 pt; they are clamped when drawn, as before.
+            'fontSize' => array_key_exists('fontSize', $mod) ? $num($mod['fontSize'], 0, 14400) : 12.0,
+            'bg' => $color($mod['bg'] ?? null, ['r' => 255, 'g' => 255, 'b' => 255]),
+            'txtColor' => $color($mod['txtColor'] ?? null, ['r' => 0, 'g' => 0, 'b' => 0]),
+        ];
+    }
+    return $clean;
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
     http_response_code(204);
     exit;
@@ -22,6 +90,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 $user = requireUser($pdo);
 fh_validate_uploads(['file' => 'pdf']);
+$modifications = fh_edit_text_modifications($_POST['modifications'] ?? null);
 
 $jobId = null;
 $outputPath = null;
@@ -54,13 +123,6 @@ try {
         throw new Exception("Only PDF files are supported.");
     }
 
-    $modificationsJson = $_POST['modifications'] ?? '[]';
-    $modifications = json_decode($modificationsJson, true);
-
-    if (!is_array($modifications)) {
-        $modifications = [];
-    }
-
     $autoload = __DIR__ . '/../vendor/autoload.php';
     if (!file_exists($autoload)) {
         throw new Exception("Composer autoload not found.");
@@ -72,6 +134,11 @@ try {
     require_once __DIR__ . '/../lib/unicode_text.php';
     $pdf = new FhUnicodePdf('P', 'pt');
     $pageCount = fh_fpdi_set_source($pdf, $inputFile);
+    foreach ($modifications as $mod) {
+        if ($mod['page'] > $pageCount) {
+            throw new FhApiError('page_not_found', ['page' => $mod['page']]);
+        }
+    }
 
     for ($pageNo = 1; $pageNo <= $pageCount; $pageNo++) {
         $templateId = $pdf->importPage($pageNo);
@@ -83,13 +150,13 @@ try {
 
         // Process modifications for this page
         foreach ($modifications as $mod) {
-            if (isset($mod['page']) && $mod['page'] == $pageNo) {
-                $x = floatval($mod['x']);
-                $y = floatval($mod['y']);
-                $w = floatval($mod['width']);
-                $h = floatval($mod['height']);
-                $text = $mod['text'] ?? '';
-                $fontSize = floatval($mod['fontSize'] ?? 12);
+            if ($mod['page'] === $pageNo) {
+                $x = $mod['x'];
+                $y = $mod['y'];
+                $w = $mod['width'];
+                $h = $mod['height'];
+                $text = $mod['text'];
+                $fontSize = $mod['fontSize'];
                 
                 $bg = $mod['bg'] ?? ['r' => 255, 'g' => 255, 'b' => 255];
                 $txtColor = $mod['txtColor'] ?? ['r' => 0, 'g' => 0, 'b' => 0];

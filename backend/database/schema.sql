@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
     verification_code VARCHAR(255) NULL,
     verification_expires_at DATETIME NULL,
     verification_attempts INT UNSIGNED NOT NULL DEFAULT 0,
-    verification_sent_at DATETIME NULL,
+    verification_sent_at DATETIME(3) NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     -- Interface / e-mail language chosen by the user; NULL = never chosen (Task 4 Phase 2).
     preferred_language ENUM('en','ar','fr','es') NULL DEFAULT NULL,

@@ -14,8 +14,9 @@ try {
     $admin = requireAdmin($pdo);
 
     // Pagination
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+    $page = isset($_GET['page']) && is_string($_GET['page']) && preg_match('/^\d{1,9}$/', $_GET['page']) ? (int)$_GET['page'] : 1;
     if ($page < 1) $page = 1;
+    $page = min($page, 1000000); // bounded offset, as in lib/listing.php
 
     $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 10;
     if ($limit < 1) $limit = 10;

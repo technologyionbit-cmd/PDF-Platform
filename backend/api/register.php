@@ -44,7 +44,7 @@ try {
     $expiresAt = date('Y-m-d H:i:s', time() + fh_env_int('VERIFICATION_CODE_TTL_MINUTES', 10) * 60);
 
     $insertStmt = $pdo->prepare("INSERT INTO users (name, email, password, role, email_verified, verification_code, verification_expires_at, verification_attempts, verification_sent_at)
-        VALUES (:name, :email, :password, 'user', 0, :vcode, :vexpires, 0, NOW())");
+        VALUES (:name, :email, :password, 'user', 0, :vcode, :vexpires, 0, NOW(3))");
     $insertStmt->execute([
         ':name' => $name,
         ':email' => $email,
@@ -52,12 +52,17 @@ try {
         ':vcode' => password_hash($verificationCode, PASSWORD_DEFAULT),
         ':vexpires' => $expiresAt,
     ]);
+    $userId = (int)$pdo->lastInsertId();
     if ($language !== null) {
-        fh_set_user_language($pdo, (int)$pdo->lastInsertId(), $language);
+        fh_set_user_language($pdo, $userId, $language);
     }
 
     // Mail failures never block or fail registration; the user can resend the code.
     $sent = sendVerificationEmail($email, $name, $verificationCode, fh_mail_language($language));
+    if (!$sent) {
+        // Nothing was delivered, so no resend cooldown: "Resend code" must work right away.
+        $pdo->prepare("UPDATE users SET verification_sent_at = NULL WHERE id = :id")->execute([':id' => $userId]);
+    }
 
     $message = $sent
         ? "Registration successful. Please check your email for the verification code."

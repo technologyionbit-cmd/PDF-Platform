@@ -19,6 +19,10 @@ try {
         respondJson(false, "user_id, title, and message are required.", null, 400);
     }
     
+    if (!is_string($input['title']) || !is_string($input['message']) || (isset($input['type']) && !is_string($input['type']))
+        || !is_numeric($input['user_id'])) {
+        respondJson(false, "Invalid input.", null, 400);
+    }
     $user_id = (int)$input['user_id'];
     $title = trim($input['title']);
     $message = trim($input['message']);
@@ -30,11 +34,14 @@ try {
     if (empty($title)) {
         respondJson(false, "Title cannot be empty.", null, 400);
     }
-    if (strlen($title) > 150) {
+    if (mb_strlen($title, "UTF-8") > 150) {
         respondJson(false, "Title cannot exceed 150 characters.", null, 400);
     }
-    if (empty($message)) {
+    if ($message === '') {
         respondJson(false, "Message cannot be empty.", null, 400);
+    }
+    if (mb_strlen($message, "UTF-8") > 2000) {
+        respondJson(false, "Message cannot exceed 2000 characters.", null, 400);
     }
     
     $allowed_types = ['success', 'error', 'info', 'warning'];

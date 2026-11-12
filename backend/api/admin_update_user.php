@@ -15,26 +15,35 @@ try {
     
     // Parse JSON payload
     $data = json_decode(file_get_contents("php://input"), true);
-    if (!$data) {
+    if (!is_array($data) || !$data) {
         respondJson(false, "Invalid JSON data.", null, 400);
+    }
+    foreach (['name', 'email', 'role'] as $field) {
+        if (isset($data[$field]) && !is_string($data[$field])) {
+            respondJson(false, "Invalid input.", null, 400);
+        }
     }
     
     $user_id = isset($data['user_id']) ? $data['user_id'] : null;
     $name = isset($data['name']) ? trim($data['name']) : '';
-    $email = isset($data['email']) ? trim($data['email']) : '';
+    // Same normalisation as registration: addresses are stored trimmed and lower-case.
+    $email = isset($data['email']) ? strtolower(trim($data['email'])) : '';
     $role = isset($data['role']) ? $data['role'] : null;
-    $is_active = isset($data['is_active']) ? (int)$data['is_active'] : null;
+    $is_active = isset($data['is_active']) && is_numeric($data['is_active']) ? (int)$data['is_active'] : null;
     
     // Validation
     if ($user_id === null || !is_numeric($user_id)) {
         respondJson(false, "Invalid user_id.", null, 400);
     }
     
-    if (empty($name)) {
+    if ($name === '') {
         respondJson(false, "Name is required.", null, 400);
     }
-    
-    if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (mb_strlen($name) > 100) {
+        respondJson(false, "Name is too long.", null, 400);
+    }
+
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
         respondJson(false, "Invalid email address.", null, 400);
     }
     

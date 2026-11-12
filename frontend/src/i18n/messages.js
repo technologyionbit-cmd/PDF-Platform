@@ -96,7 +96,8 @@ export function translateError(err, { lang, dict, t }) {
   const data = err.data && typeof err.data === 'object' ? err.data : err;
   const message = (typeof err.message === 'string' && err.message) || (typeof data.message === 'string' && data.message) || '';
   const code = err.code || data.error_code || '';
-  const params = err.params || data.error_params || {};
+  const rawParams = err.params || data.error_params || {};
+  const params = rawParams.count === undefined && typeof rawParams.seconds === 'number' ? { ...rawParams, count: rawParams.seconds } : rawParams;
   const hasCode = code && dict && Object.prototype.hasOwnProperty.call(dict, `errc.${code}`);
   if (lang === 'en' || !dict) return message || (code ? t(`errc.${code}`, params) : '');
   if (message) {
