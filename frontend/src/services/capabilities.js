@@ -40,13 +40,15 @@ export function useCapabilities() {
 }
 
 /**
- * 'ready' | 'missing' | 'unknown' for a registry tool: whether its external engine
+ * 'ready' | 'browser' | 'missing' | 'unknown' for a registry tool: whether its external engine
  * (Ghostscript / ConvertAPI) is usable on this server.
  */
 export function engineState(caps, tool) {
   if (tool.engine !== 'ghostscript' && tool.engine !== 'convertapi') return 'ready';
   if (!caps?.engines) return 'unknown';
-  if (tool.engine === 'ghostscript') return caps.engines.ghostscript?.available ? 'ready' : 'missing';
+  // Task 6: tools with an in-browser implementation (pdf.js / pdf-lib) run on the device when the
+  // server engine is not installed; the server engine is always preferred when available.
+  if (tool.engine === 'ghostscript') return caps.engines.ghostscript?.available ? 'ready' : tool.browserFallback ? 'browser' : 'missing';
   return caps.engines.convertapi?.configured ? 'ready' : 'missing';
 }
 

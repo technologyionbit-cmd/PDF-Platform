@@ -25,12 +25,13 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
 
   useEffect(() => {
     let alive = true;
+    if (result.localFile) { setFile(result.localFile); setState('ready'); return undefined; } // eslint-disable-line react-hooks/set-state-in-effect
     if (!result.downloadUrl) return undefined;
     fetchDownload(result.downloadUrl, `${tool.id}-result`)
       .then((f) => { if (alive) { setFile(f); setState('ready'); } })
       .catch(() => { if (alive) setState('fallback'); });
     return () => { alive = false; };
-  }, [result.downloadUrl, tool.id]);
+  }, [result.downloadUrl, result.localFile, tool.id]);
 
   const download = async () => {
     setDownloadError('');
@@ -57,7 +58,9 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
     const translated = tm(text);
     return translated === text ? fallback : translated;
   };
-  const title = localise(result.message, t('result.ready'));
+  const title = result.localFile && result.removed !== undefined
+    ? t('result.blankRemoved', { count: result.removed, kept: result.kept })
+    : localise(result.message, t('result.ready'));
   const downloadLabel = localise(result.downloadText, t('result.download'));
   const delta = tool.showSizeChange && file && inputSize ? Math.round((1 - file.size / inputSize) * 100) : null;
 
@@ -85,8 +88,9 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
           {' '}({delta > 0 ? t('result.smaller', { pct: formatNumber(delta) }) : delta < 0 ? t('result.larger', { pct: formatNumber(Math.abs(delta)) }) : t('result.same')})
         </p>
       )}
-      {saved && <p className="result-saved"><Icon name="check-circle" size={16} /> {t('result.saved')} <Link to="/dashboard/files">{t('nav.myFiles')}</Link>.</p>}
-      {retentionDays > 0 && <p className="result-retention" data-testid="result-retention"><Icon name="info" size={16} /> {t('result.retention', { count: retentionDays })}</p>}
+      {result.localFile && <p className="result-retention" data-testid="result-local"><Icon name="devices" size={16} /> {t('result.localNote')}</p>}
+      {saved && !result.localFile && <p className="result-saved"><Icon name="check-circle" size={16} /> {t('result.saved')} <Link to="/dashboard/files">{t('nav.myFiles')}</Link>.</p>}
+      {retentionDays > 0 && !result.localFile && <p className="result-retention" data-testid="result-retention"><Icon name="info" size={16} /> {t('result.retention', { count: retentionDays })}</p>}
       {downloadError && <Alert tone="error">{downloadError}</Alert>}
 
       <div className="result-actions">

@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from '../../lib/router';
 import { uploadForm } from '../../services/api';
 import { engineState, uploadLimit, useCapabilities } from '../../services/capabilities';
+import { runBrowserTool } from '../../services/browserTools';
 import { formatFileSize } from '../../utils/format';
 import { clearPending, loadPending, savePending } from '../../services/pendingFiles';
 import { usePdfInfo } from '../../hooks/usePdf';
@@ -64,10 +65,13 @@ export default function ToolPage({ toolId }) {
   const info = usePdfInfo(primaryFile);
   const fileCount = Object.values(files).reduce((n, l) => n + l.length, 0);
   const inputSize = Object.values(files).flat().reduce((n, f) => n + f.size, 0);
-  const needsLogin = !user && tool.mode !== 'editor';
   // External engine (Ghostscript / ConvertAPI) not set up on this server: say so before any upload.
   const caps = useCapabilities();
-  const engineMissing = engineState(caps, tool) === 'missing';
+  const engine = engineState(caps, tool);
+  const engineMissing = engine === 'missing';
+  // In-browser engine (Task 6): nothing is uploaded, so no account is needed.
+  const onDevice = engine === 'browser' || tool.engine === 'browser';
+  const needsLogin = !user && tool.mode !== 'editor' && !onDevice;
 
   useEffect(() => { savePending(tool.id, files, options); }, [tool.id, files, options]);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -149,6 +153,29 @@ export default function ToolPage({ toolId }) {
     if (engineMissing) return;
     if (tool.mode === 'editor' || tool.mode === 'text-editor') {
       setPhase('editing');
+      return;
+    }
+    if (engine === 'browser') {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setNotice('');
+      setError(null);
+      setProgress({ phase: 'local', done: 0, total: info?.pageCount || 0 });
+      setPhase('processing');
+      try {
+        const out = await runBrowserTool(tool, {
+          file: primaryFile, options, signal: controller.signal,
+          onProgress: (done, total) => setProgress({ phase: 'local', done, total }),
+        });
+        if (controller.signal.aborted) return;
+        setResult(out.search ? { search: out.search } : { localFile: out.file, removed: out.removed, kept: out.kept, count: out.count });
+        setPhase('done');
+        clearPending(tool.id);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        setError({ message: err.code ? '' : (err.message || t('error.toolFailed', { tool: toolName })), status: 0, code: err.code || 'processing_failed', params: err.params });
+        setPhase('error');
+      }
       return;
     }
     const fd = new FormData();
@@ -332,7 +359,7 @@ export default function ToolPage({ toolId }) {
             <ul className="tool-facts" aria-label={t('tool.facts.label')}>
               <li><Icon name="upload" size={15} /> {inputSummary(t, tool)}</li>
               <li><Icon name="download" size={15} /> {toolText(t, tool, 'output')}</li>
-              {tool.engine === 'browser' && <li><Icon name="devices" size={15} /> {t('tool.facts.browser')}</li>}
+              {onDevice && <li data-testid="on-device"><Icon name="devices" size={15} /> {t(engine === 'browser' ? 'tool.facts.onDevice' : 'tool.facts.browser')}</li>}
             </ul>
           </div>
           <div className="tool-hero-art" aria-hidden="true"><ToolArt toolId={tool.id} size={220} /></div>

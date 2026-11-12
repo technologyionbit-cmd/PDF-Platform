@@ -11,7 +11,9 @@ import { toolText } from '../../i18n/tools';
 export default function ProcessingPanel({ tool, progress }) {
   const t = useT();
   const uploading = progress?.phase === 'uploading';
-  const pct = uploading && progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
+  const local = progress?.phase === 'local'; // in-browser engine: real page progress
+  const pct = uploading && progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
+    : local && progress.total ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
   return (
     <div className="process-panel" role="status" aria-live="polite" aria-busy="true">
       <div className="process-art is-working"><ToolArt toolId={tool.id} size={168} /></div>
@@ -19,10 +21,10 @@ export default function ProcessingPanel({ tool, progress }) {
       <p className="process-text">
         {uploading
           ? (progress.total ? t('process.sent', { loaded: formatFileSize(progress.loaded), total: formatFileSize(progress.total) }) : t('process.sending'))
-          : t('process.working')}
+          : local ? t('process.localPages', { done: formatNumber(progress.done || 0), total: formatNumber(progress.total || 0) }) : t('process.working')}
       </p>
       {pct !== null ? (
-        <div className="progress" role="progressbar" aria-label={t('process.uploadProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${formatNumber(pct)}%`}>
+        <div className="progress" role="progressbar" aria-label={local ? t('process.processing') : t('process.uploadProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${formatNumber(pct)}%`}>
           <span className="progress-bar" style={{ width: `${pct}%` }} />
         </div>
       ) : (
@@ -30,13 +32,13 @@ export default function ProcessingPanel({ tool, progress }) {
           <span className="progress-bar" />
         </div>
       )}
-      <p className="process-step">
+      {!local && <p className="process-step">
         <span className={`process-dot ${uploading ? 'is-active' : 'is-done'}`} /> {t('process.stepUpload')}
         <span className="process-line" />
         <span className={`process-dot ${uploading ? '' : 'is-active'}`} /> {t('process.stepProcess')}
         <span className="process-line" />
         <span className="process-dot" /> {t('process.stepDownload')}
-      </p>
+      </p>}
     </div>
   );
 }
