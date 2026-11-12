@@ -22,9 +22,57 @@ at `frontend/dist`, route only `/api/` to `backend/api`, and keep
 | IIS | (none) | **No protection for `config/`, `lib/`, `vendor/`, `.env` …** | New `backend/web.config` with Request Filtering `hiddenSegments` for all sensitive directories and files |
 | PHP dev server | `backend/router.php` | Only `/api/<name>.php` is executed | none (tested) |
 
-Apache, IIS and nginx are **not installed in this environment**, so the rules
-above are reviewed but not executed. The PHP dev-server router enforcing the
-same policy is tested (16 path probes → 404; see the Task 0.5/0.6 test results).
+At the time of Task 0.6 no web server was available, so these rules were only
+reviewed. They were executed in Task 4 Phase 4; see the next section.
+
+## Execution results (Task 4 Phase 4, 2026-11-12)
+
+Portable builds, run from a scratch folder without installation, services or
+administrator rights, one at a time, over HTTPS with a self-signed certificate,
+PHP 8.5.5 through `php-cgi` (FastCGI). Host: Windows 11.
+
+| Server | What ran | Result |
+|---|---|---|
+| Apache 2.4.70 (Apache Lounge, Win64) | `deploy/apache/fileaholic-vhost.conf` as generated | executed |
+| Apache 2.4.70 | XAMPP-style layout: repository under the document root, protected only by `backend/.htaccess`, `storage/.htaccess`, `uploads/.htaccess` | executed |
+| nginx 1.30.6 (Windows build) | `deploy/nginx/fileaholic.conf` + header include as generated | executed |
+| IIS | `deploy/iis/dist.web.config`, `backend/web.config`, storage/uploads `web.config` | **not executed** (reviewed only) |
+| `deploy/apache/dist.htaccess` | for hosts without virtual-host access | **not executed** (same directives as the virtual host) |
+
+Checks per server (`p4_server.mjs`, raw sockets so paths are sent unmodified):
+
+- HTTP answers 301 to the same HTTPS URL and never reaches PHP; TLS 1.0/1.1
+  refused, 1.2/1.3 accepted.
+- Every static response class (HTML, SPA deep links, bundle, pdf.js worker
+  `.mjs`, CSS, font, icons, 404) carries the full header set, each header once,
+  with no server version; `/assets/*` immutable, everything else `no-cache`.
+- Missing files answer 404, never the app shell.
+- 49 probes for `.env`, `config/`, `lib/`, `vendor/`, `storage/`, `.git`,
+  source files and traversal (`..`, `%2e`, `%2f`, `%5c`, `//`, `/./`): nothing
+  served.
+- 16 PHP source-disclosure tricks (trailing dot or space, `::$DATA`, upper-case
+  extension, null byte, backup suffix, CRLF): no source returned.
+- XAMPP-style layout (Apache): the documented probe list plus listings and
+  Windows file-name tricks, 44 paths: all 403/404; no "Invalid command" in the
+  Apache error log.
+- The full API security suite (`phase4.mjs`) and the browser suites
+  (`phase4ui.mjs`, `e2e.mjs`) through the server.
+
+Defects that only execution revealed, all fixed in the generator:
+
+| Server | Defect | Fix |
+|---|---|---|
+| nginx | A `location` regex containing `{1,8}` must be quoted; nginx refused to start | quoted |
+| nginx | `.webmanifest` served as `application/octet-stream` | explicit type |
+| Apache | `Header always set Content-Security-Policy` on `/api` replaced PHP's stricter `sandbox` policy on file downloads | set only when PHP sent none |
+| Apache | `/api/me.php/extra` executed `me.php` (`AcceptPathInfo Off` does not apply to a proxied handler) | rewrite rule answers 404 |
+| Apache on Windows | `proxy:fcgi://host:port` + `C:/…` is parsed as a host name (HTTP 500) | generator adds a trailing slash and a `ProxyFCGISetEnvIf` fix when `FH_ROOT` is a drive-letter path |
+
+Limits of this evidence: one machine, Windows builds of both servers, PHP
+through `php-cgi` (not PHP-FPM or mod_php), a self-signed certificate, no proxy
+or CDN in front. Case-insensitive Windows file names were covered; Linux
+behaviour (case-sensitive paths, symlinks, PHP-FPM sockets) was not. Run the
+manual verification below on the real server.
 
 ## Optional stricter IIS rule (requires the URL Rewrite module)
 
@@ -46,9 +94,17 @@ Place it inside `<system.webServer>` in `backend/web.config`.
 
 ## nginx
 
-nginx ignores `.htaccess` and `web.config`. Use the location block in
-SETUP.md §6: only `^/api/[A-Za-z0-9_]+\.php$` goes to PHP-FPM, everything
-else under `/api/` returns 404, and nothing else under `backend/` is mapped.
+nginx ignores `.htaccess` and `web.config`. Use `deploy/nginx/fileaholic.conf`
+(generated, executed in Phase 4): only `^/api/[A-Za-z0-9_]+\.php$` goes to PHP,
+everything else under `/api/` returns 404, and nothing else under `backend/`
+is mapped. Things that are easy to get wrong when writing it by hand:
+
+- `add_header` is not inherited into a `location` that has its own
+  `add_header`: include the header file in every location.
+- Do not add `always` to the immutable `Cache-Control`, or 404 responses get
+  cached for a year.
+- `client_max_body_size` defaults to 1 MB.
+- `.mjs` and `.webmanifest` need explicit MIME types.
 
 ## Manual verification (run on the real server after deployment)
 

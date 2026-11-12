@@ -65,6 +65,17 @@ const banner = (c) => [
 const dq = (v) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 const xml = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const httpsSuffix = cfg.httpsPort === '443' ? '' : `:${cfg.httpsPort}`;
+// Apache on Windows: with a drive-letter path, "proxy:fcgi://host:port" + "C:/..." is parsed as host
+// "port" + "c:" (DNS lookup failure). The handler address then needs a trailing slash, and the
+// script path, which arrives as "proxy:fcgi://host:port/C:/...", must be reduced to "C:/...".
+const windowsPaths = /^[A-Za-z]:\//.test(cfg.root);
+const apacheHandler = `proxy:fcgi://${cfg.fcgi}${windowsPaths ? '/' : ''}`;
+const apacheWindowsFix = windowsPaths
+  ? `
+    # Windows paths (drive letter): see the note in deploy/generate.mjs.
+    ProxyFCGISetEnvIf "reqenv('SCRIPT_FILENAME') =~ m#^(?:proxy:fcgi://[^/]+)?/?([A-Za-z]:/.*)$#" SCRIPT_FILENAME "$1"
+`
+  : '';
 
 // ---------------------------------------------------------------- Apache 2.4
 function apacheHeaderLines(indent) {
@@ -87,7 +98,8 @@ const apacheVhost = `${banner('#')}
 # Apache 2.4 virtual host: SPA from frontend/dist, API from backend/api, same origin.
 # Required modules: mod_ssl, mod_headers, mod_rewrite, mod_alias, mod_authz_core,
 # mod_proxy + mod_proxy_fcgi (PHP-FPM / php-cgi). With mod_php or mod_fcgid,
-# replace the SetHandler line by your handler.
+# replace the SetHandler line by your handler. On Windows, generate with FH_ROOT set to the real
+# drive-letter path: the FastCGI handler needs two adjustments there (added automatically).
 # Server-wide (outside any VirtualHost):  ServerTokens Prod   TraceEnable Off
 # Keep STORAGE_PATH (backend/.env) outside every DocumentRoot.
 
@@ -136,7 +148,12 @@ ${apacheHeaderLines('        ')}
         RewriteRule ^ /index.html [L]
     </Directory>
 
+${apacheWindowsFix}
     # API: only backend/api/<name>.php is reachable. Nothing else under backend/ is mapped.
+    # Extra path segments after the script (/api/me.php/anything) are refused: AcceptPathInfo
+    # does not apply to a proxied handler.
+    RewriteEngine On
+    RewriteRule "^/api/[^/]*\\.php/" - [R=404,L]
     Alias /api "${cfg.root}/backend/api"
     <Directory "${cfg.root}/backend/api">
         Options -Indexes -MultiViews
@@ -145,14 +162,16 @@ ${apacheHeaderLines('        ')}
         Require all denied
         <FilesMatch "^[A-Za-z0-9_]+\\.php$">
             Require all granted
-            SetHandler "proxy:fcgi://${cfg.fcgi}"
+            SetHandler "${apacheHandler}"
         </FilesMatch>
 
         # PHP sends the API security headers itself (backend/lib/http.php). These lines cover
         # Apache's own error pages; "onsuccess unset" avoids sending a header twice.
         Header onsuccess unset X-Content-Type-Options
         Header onsuccess unset X-Frame-Options
-${API_ERROR_PAGE_HEADERS.map(([n, v]) => `        Header always set ${n} "${dq(v)}"`).join('\n')}
+${API_ERROR_PAGE_HEADERS.map(([n, v]) => (n === 'Content-Security-Policy'
+    ? `        # Only when PHP sent no CSP of its own (downloads use a stricter "sandbox" policy,\n        # which an unconditional "always set" would replace).\n        Header always set ${n} "${dq(v)}" "expr=-z resp('${n}')"`
+    : `        Header always set ${n} "${dq(v)}"`)).join('\n')}
         Header always set Strict-Transport-Security "max-age=31536000"
         Header onsuccess unset Strict-Transport-Security
         Header always unset X-Powered-By
@@ -261,6 +280,14 @@ ${API_ERROR_PAGE_HEADERS.map(([n, v]) => `        add_header ${n} "${dq(v)}" alw
         }
         default_type application/octet-stream;
         try_files $uri =404;
+    }
+
+    # nginx's mime.types has no entry for .webmanifest.
+    location = /site.webmanifest {
+        include fileaholic-security-headers.conf;
+        add_header Cache-Control "${CACHE_REVALIDATE}";
+        types { }
+        default_type application/manifest+json;
     }
 
     # 3. Paths that look like files are never answered with the app shell.

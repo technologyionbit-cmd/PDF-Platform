@@ -115,8 +115,8 @@ The Overview uses the server counts and the 5 newest rows of each list.
 ## Theming
 
 `<html data-theme="light|dark">` switches the brand tokens. The preference
-(`fh-theme` in localStorage: light, dark or system) is applied by an inline
-script in `index.html` before first paint, then managed by `ThemeContext`.
+(`fh-theme` in localStorage: light, dark or system) is applied by a small
+script loaded by `index.html` before first paint (`public/boot.js`), then managed by `ThemeContext`.
 Components use tokens only; never hard-code colours.
 
 ## Internationalisation (Task 3)
@@ -136,7 +136,8 @@ Languages: English (`en`, default), Arabic (`ar`, RTL), French (`fr`), Spanish
   (used by the QA suites).
 - The choice is stored per browser in `localStorage['fh-lang']`. On the first visit
   the first supported browser language is used, otherwise English.
-- The inline script in `index.html` sets `<html lang dir>` before first paint. The
+- `public/boot.js` (a blocking script in `index.html`; a separate file since Task 4 Phase 4 so the
+  Content-Security-Policy needs no inline-script exception) sets `<html lang dir>` before first paint. The
   provider waits for the locale chunk instead of flashing English.
 - Selectors: the header `LanguageMenu`, plus `LanguageSelect` in the mobile menu and
   on Account settings. Each language is named in its own language, with `lang=`.
@@ -167,7 +168,7 @@ Languages: English (`en`, default), Arabic (`ar`, RTL), French (`fr`), Spanish
 2. For a new backend message, add a `msg:` entry to `ar`, `fr` and `es`. Unknown
    messages are shown in English, marked `lang="en" dir="ltr"`.
 3. For a new language: add it to `LANGUAGES` and `LOADERS` in `i18n/index.jsx` and
-   to the `langs` list in `index.html`, then create `locales/<code>.js`.
+   to the `langs` list in `public/boot.js`, then create `locales/<code>.js`.
 
 **RTL rules**
 
