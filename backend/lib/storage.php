@@ -101,6 +101,21 @@ function fh_temp_path(string $prefix = 'work', string $extension = 'tmp'): strin
 }
 
 /** Make a user-supplied file name safe for metadata / Content-Disposition. */
+/**
+ * Display name of a tool's output (Task 6, T5-12): "<input base>_<suffix>.<ext>", e.g.
+ * "report_rotated.pdf", so a result never looks identical to its input in My Files.
+ * Only the display name; stored names stay random.
+ */
+function fh_output_name(?string $input, string $suffix, string $ext = 'pdf'): string
+{
+    $base = pathinfo(fh_sanitize_filename((string)($input ?? ''), 'document'), PATHINFO_FILENAME);
+    $base = trim((string)$base, " ._-");
+    if ($base === '') {
+        $base = 'document';
+    }
+    return mb_substr($base, 0, 150, 'UTF-8') . '_' . $suffix . '.' . $ext;
+}
+
 function fh_sanitize_filename(string $name, string $fallback = 'document'): string
 {
     $name = str_replace('\\', '/', $name);

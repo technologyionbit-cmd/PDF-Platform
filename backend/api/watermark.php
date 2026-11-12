@@ -96,6 +96,7 @@ try {
     // Unicode-capable FPDI (embedded TTF fonts, Arabic shaping) - see lib/unicode_text.php
     require_once __DIR__ . '/../lib/unicode_text.php';
     $pdf = new FhUnicodePdf();
+    $watermarkText = $pdf->fhRenderableText($watermarkText); // T5-13: no empty boxes for emoji
     $totalPages = fh_fpdi_set_source($pdf, $temporaryFile);
 
     for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
@@ -126,7 +127,7 @@ try {
         $fileId = registerProcessedFile(
             $pdo,
             $user['id'],
-            $pdfOriginalName,
+            fh_output_name($_FILES['file']['name'] ?? null, 'watermarked'), // T5-12: never the input's exact name
             $outputName,
             $outputPath,
             'application/pdf'

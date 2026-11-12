@@ -74,7 +74,7 @@ try {
     }
 
     if ($user) {
-        $fileId = registerProcessedFile($pdo, $user['id'], $originalName, $fileName, $outputFile, "application/pdf");
+        $fileId = registerProcessedFile($pdo, $user['id'], fh_output_name($originalName, 'edited'), $fileName, $outputFile, "application/pdf");
         if ($fileId && $jobId) {
             associateJobFile($pdo, $jobId, $fileId, 'output');
         }

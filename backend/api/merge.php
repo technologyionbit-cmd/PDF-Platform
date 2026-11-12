@@ -103,7 +103,7 @@ try {
     }
 
     if ($user) {
-        $fileId = registerProcessedFile($pdo, $user['id'], $fileName, $fileName, $outputFile, "application/pdf");
+        $fileId = registerProcessedFile($pdo, $user['id'], fh_output_name($_FILES['files']['name'][0] ?? null, 'merged'), $fileName, $outputFile, "application/pdf");
         if ($fileId && $jobId) {
             associateJobFile($pdo, $jobId, $fileId, 'output');
         }

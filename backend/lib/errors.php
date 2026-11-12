@@ -89,6 +89,7 @@ const FH_ERROR_CODES = [
     'page_selection_invalid' => [400, 'The page selection is not valid for this PDF.'],
     'page_not_found' => [400, 'Page {page} does not exist.'],
     'option_invalid' => [400, 'One of the settings is not valid.'],
+    'text_unsupported_chars' => [400, 'The text contains characters that cannot be displayed in the PDF: {chars}. Remove them and try again.'],
     'search_term_invalid' => [400, 'Please enter a valid word or phrase to search for.'],
     'password_required' => [400, 'Please enter a password.'],
     'password_invalid' => [400, 'This password cannot be used.'],

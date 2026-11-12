@@ -104,7 +104,7 @@ try {
         );
     }
 
-    $fileId = registerProcessedFile($pdo, $user['id'], "compressed_" . $originalName, $fileName, $outputFile, "application/pdf");
+    $fileId = registerProcessedFile($pdo, $user['id'], fh_output_name($originalName, 'compressed'), $fileName, $outputFile, "application/pdf");
     
     if ($fileId && $jobId) {
         associateJobFile($pdo, $jobId, $fileId, 'output');

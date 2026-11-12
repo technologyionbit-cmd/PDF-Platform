@@ -203,7 +203,7 @@ try {
         $fileId = registerProcessedFile(
             $pdo,
             $user['id'],
-            $pdfFinalOriginalName,
+            fh_output_name($_FILES['pdf_file']['name'] ?? ($_FILES['file']['name'] ?? null), 'with_image'), // T5-12: never the input's exact name
             $outputName,
             $outputPath,
             'application/pdf'

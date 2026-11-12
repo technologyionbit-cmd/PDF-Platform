@@ -337,7 +337,7 @@ export const TOOLS = [
     short: 'Number every page automatically.',
     description: 'Add sequential page numbers to the bottom of every page.',
     endpoint: 'page_numbers.php', engine: 'standard', mode: 'process', output: 'PDF',
-    inputs: pdf1(), options: 'pageNumbers', defaults: { start: 1, position: 'center' },
+    inputs: pdf1(), options: 'pageNumbers', defaults: { start: 1, position: 'center', format: 'page', language: '' },
     action: 'Add page numbers', processing: 'Numbering your pages',
     validate: ({ files, options }) => {
       if ((files.file || []).length !== 1) return 'Please select exactly 1 PDF file.';
@@ -345,7 +345,12 @@ export const TOOLS = [
       if (!Number.isInteger(s) || s < 1) return 'Starting number must be at least 1.';
       return null;
     },
-    append: (fd, { options }) => { fd.append('start_number', String(options.start)); fd.append('position', options.position); },
+    append: (fd, { options }) => {
+      fd.append('start_number', String(options.start)); fd.append('position', options.position);
+      // T5-14: localised label (format + language; the options panel defaults the language to the UI language)
+      fd.append('format', options.format || 'page');
+      if (options.language) fd.append('language', options.language);
+    },
     keywords: 'pagination footer numbering',
   },
   {

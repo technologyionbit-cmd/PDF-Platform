@@ -13,7 +13,7 @@ import PageThumb from './PageThumb';
 import useObjectUrl from '../../hooks/useObjectUrl';
 import { formatPageList, parsePageList, parsePageOrder } from '../../utils/pages';
 import { formatNumber } from '../../utils/format';
-import { useI18n, useT } from '../../i18n';
+import { LANGUAGES, useI18n, useT } from '../../i18n';
 
 function NumberInput({ id, value, onChange, min = 1, max, disabled, describedBy }) {
   return (
@@ -308,18 +308,51 @@ function WatermarkOptions({ options, set, disabled }) {
 }
 
 // ------------------------------------------------------------------ Page numbers
-function PageNumberOptions({ options, set, disabled }) {
-  const t = useT();
+// Same label templates as backend/api/page_numbers.php (T5-14). Digits stay Western in every
+// language, like the rest of the interface (ar-u-nu-latn).
+const PAGE_LABELS = {
+  en: { page: 'Page {n}', page_of: 'Page {n} of {total}' },
+  ar: { page: 'صفحة {n}', page_of: 'صفحة {n} من {total}' },
+  fr: { page: 'Page {n}', page_of: 'Page {n} sur {total}' },
+  es: { page: 'Página {n}', page_of: 'Página {n} de {total}' },
+};
+export function pageNumberLabel(format, language, n, total) {
+  if (format === 'number') return String(n);
+  if (format === 'fraction') return `${n} / ${total}`;
+  const tpl = (PAGE_LABELS[language] || PAGE_LABELS.en)[format] || PAGE_LABELS.en.page;
+  return tpl.replace('{n}', String(n)).replace('{total}', String(total));
+}
+
+function PageNumberOptions({ options, set, disabled, info }) {
+  const { t, lang } = useI18n();
   const id = useId();
+  const labelLang = options.language || lang;
+  useEffect(() => { if (!options.language) set('language', lang); }, [options.language, lang, set]);
+  const start = Number(options.start) || 1;
+  const total = start + Math.max(1, Number(info?.pageCount) || 10) - 1;
   return (
     <>
+      <div className="form-grid">
+        <Field label={t('opt.pageNumbers.format')} htmlFor={`${id}-fmt`}>
+          <select id={`${id}-fmt`} className="select" value={options.format || 'page'} onChange={(e) => set('format', e.target.value)} disabled={disabled} data-testid="pn-format">
+            {['page', 'page_of', 'number', 'fraction'].map((f) => (
+              <option key={f} value={f}>{pageNumberLabel(f, labelLang, start, total)}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('opt.pageNumbers.language')} htmlFor={`${id}-lang`}>
+          <select id={`${id}-lang`} className="select" value={labelLang} onChange={(e) => set('language', e.target.value)} disabled={disabled || options.format === 'number' || options.format === 'fraction'} data-testid="pn-language">
+            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+          </select>
+        </Field>
+      </div>
       <fieldset className="choice-cards" disabled={disabled}>
         <legend className="field-label">{t('opt.position')}</legend>
         <div className="choice-grid choice-grid-3" dir="ltr">
           {['left', 'center', 'right'].map((v) => (
             <label key={v} className={`choice-card ${options.position === v ? 'is-selected' : ''}`}>
               <input type="radio" name="pn-position" value={v} checked={options.position === v} onChange={() => set('position', v)} />
-              <span className={`mini-page has-number num-${v}`} aria-hidden="true"><span /><span /><span /><b>{options.start || 1}</b></span>
+              <span className={`mini-page has-number num-${v}`} aria-hidden="true"><span /><span /><span /><b dir="auto">{pageNumberLabel(options.format || 'page', labelLang, start, total)}</b></span>
               <span className="choice-card-title" dir="auto">{t(`opt.pos.bottom_${v}`)}</span>
             </label>
           ))}

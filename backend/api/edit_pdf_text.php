@@ -134,10 +134,11 @@ try {
     require_once __DIR__ . '/../lib/unicode_text.php';
     $pdf = new FhUnicodePdf('P', 'pt');
     $pageCount = fh_fpdi_set_source($pdf, $inputFile);
-    foreach ($modifications as $mod) {
+    foreach ($modifications as $i => $mod) {
         if ($mod['page'] > $pageCount) {
             throw new FhApiError('page_not_found', ['page' => $mod['page']]);
         }
+        $modifications[$i]['text'] = $pdf->fhRenderableText($mod['text']); // T5-13
     }
 
     for ($pageNo = 1; $pageNo <= $pageCount; $pageNo++) {
@@ -203,7 +204,7 @@ try {
     $fileId = registerProcessedFile(
         $pdo,
         $user['id'],
-        $_FILES["file"]["name"],
+        fh_output_name($_FILES['file']['name'] ?? null, 'edited'), // T5-12: never the input's exact name
         $fileName,
         $outputPath,
         'application/pdf'

@@ -29,6 +29,12 @@
   .app-shell { grid-template-columns: 1fr; gap: 20px; padding-top: 16px; }
   .app-sidebar { position: static; margin-inline: calc(-1 * var(--app-gutter)); padding-inline: var(--app-gutter); overflow-x: auto; border-bottom: 1px solid var(--fh-color-border); scrollbar-width: none; }
   .app-sidebar::-webkit-scrollbar { display: none; }
+  /* Scroll cue (T5-15): fade the edge(s) behind which more tabs are hidden. */
+  .app-sidebar.has-more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  .app-sidebar.has-more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+  .app-sidebar.has-more-left.has-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+  .app-sidebar ul, .app-sidebar nav { flex-shrink: 0; }
+  .app-nav-link { white-space: nowrap; }
   .app-sidebar nav { display: flex; gap: 4px; }
   .app-sidebar-label { display: none; }
   .app-sidebar ul { display: flex; gap: 4px; }

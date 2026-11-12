@@ -272,7 +272,7 @@ function Users({ currentUser }) {
         <EmptyState art="users" title={t('admin.users.empty')}>{search ? t('admin.users.noMatch', { q: search }) : ''}</EmptyState>
       ) : (
         <div className={`table-wrap ${users.loading ? 'is-loading' : ''}`}>
-          <table className="data-table responsive-table">
+          <table className="data-table responsive-table stack-lg">
             <thead><tr><th scope="col">{t('admin.col.user')}</th><th scope="col">{t('dash.profile.role')}</th><th scope="col">{t('dash.col.status')}</th><th scope="col">{t('admin.col.joined')}</th><th scope="col"><span className="visually-hidden">{t('dash.col.actions')}</span></th></tr></thead>
             <tbody>
               {list.map((u) => {
@@ -367,7 +367,7 @@ function AuditLogs() {
         <EmptyState art="history" title={t('admin.audit.empty')} />
       ) : (
         <div className={`table-wrap ${logs.loading ? 'is-loading' : ''}`}>
-          <table className="data-table responsive-table">
+          <table className="data-table responsive-table stack-lg">
             <thead><tr><th scope="col">{t('admin.col.when')}</th><th scope="col">{t('admin.col.admin')}</th><th scope="col">{t('admin.audit.action')}</th><th scope="col">{t('admin.col.target')}</th><th scope="col">{t('admin.col.details')}</th></tr></thead>
             <tbody>
               {list.map((log) => (
@@ -462,7 +462,7 @@ function AdminNotifications() {
         <EmptyState art="notifications" title={t('admin.notif.empty')} />
       ) : (
         <div className={`table-wrap ${notes.loading ? 'is-loading' : ''}`}>
-          <table className="data-table responsive-table">
+          <table className="data-table responsive-table stack-lg">
             <thead><tr><th scope="col">{t('admin.col.when')}</th><th scope="col">{t('admin.col.user')}</th><th scope="col">{t('admin.col.notification')}</th><th scope="col">{t('admin.notif.type')}</th><th scope="col">{t('dash.col.status')}</th></tr></thead>
             <tbody>
               {list.map((n) => (

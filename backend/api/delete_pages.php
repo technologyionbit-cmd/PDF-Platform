@@ -358,7 +358,7 @@ try {
         $fileId = registerProcessedFile(
             $pdo,
             $user['id'],
-            $pdfOriginalName,
+            fh_output_name($_FILES['file']['name'] ?? null, 'pages_deleted'), // T5-12: never the input's exact name
             $outputName,
             $outputPath,
             'application/pdf'

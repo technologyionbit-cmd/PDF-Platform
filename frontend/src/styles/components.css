@@ -463,6 +463,22 @@
   .responsive-table td.cell-actions > * + * { margin-inline-start: 0; }
   .table-wrap { overflow-x: visible; }
 }
+/* Wide admin tables (users, audit log, notifications) stack as cards up to 1100 px:
+   their 5-6 columns cannot fit beside each other at tablet widths (T5-16). */
+@media (max-width: 1100px) {
+  .responsive-table.stack-lg thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .responsive-table.stack-lg, .responsive-table.stack-lg tbody, .responsive-table.stack-lg tr, .responsive-table.stack-lg td { display: block; width: 100%; }
+  .responsive-table.stack-lg tr { padding: 14px 16px; border-bottom: 1px solid var(--fh-color-border); }
+  .responsive-table.stack-lg tbody tr:last-child { border-bottom: 0; }
+  .responsive-table.stack-lg td { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; padding: 5px 0; border: 0; text-align: start; }
+  .responsive-table.stack-lg td > * { grid-column: 2; justify-self: start; max-width: 100%; }
+  .responsive-table.stack-lg td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 3; color: var(--fh-color-text-tertiary); font-size: var(--fh-text-xs); font-weight: var(--fh-weight-semibold); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
+  .responsive-table.stack-lg td.cell-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+  .responsive-table.stack-lg td.cell-actions::before { content: none; }
+  .responsive-table.stack-lg td.cell-actions > * + * { margin-inline-start: 0; }
+  .table-wrap { overflow-x: visible; }
+  .responsive-table.stack-lg .cell-user-text small { overflow-wrap: anywhere; word-break: normal; }
+}
 
 /* ---------------------------------------------------------------- Pagination */
 .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; }

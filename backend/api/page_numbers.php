@@ -85,6 +85,27 @@ try {
         throw new RuntimeException('Invalid page number position.');
     }
 
+    // T5-14: localised label. format: number | page (default) | page_of | fraction.
+    // language: en | ar | fr | es (default: the account's language, else English).
+    $format = (string)($_POST['format'] ?? 'page');
+    if (!in_array($format, ['number', 'page', 'page_of', 'fraction'], true)) {
+        throw new FhApiError('option_invalid');
+    }
+    $labelLanguage = null;
+    if (isset($_POST['language']) && $_POST['language'] !== '') {
+        $labelLanguage = fh_valid_language($_POST['language']);
+        if ($labelLanguage === null) {
+            throw new FhApiError('language_invalid');
+        }
+    }
+    $labelLanguage = $labelLanguage ?? fh_user_language($pdo, (int)$user['id']) ?? 'en';
+    $labelTemplates = [
+        'en' => ['page' => 'Page {n}', 'page_of' => 'Page {n} of {total}'],
+        'ar' => ['page' => 'صفحة {n}', 'page_of' => 'صفحة {n} من {total}'],
+        'fr' => ['page' => 'Page {n}', 'page_of' => 'Page {n} sur {total}'],
+        'es' => ['page' => 'Página {n}', 'page_of' => 'Página {n} de {total}'],
+    ];
+
     $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
@@ -99,7 +120,9 @@ try {
 
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
-    $pdf = new \setasign\Fpdi\Fpdi();
+    // Unicode-capable FPDI (embedded fonts, Arabic shaping): see lib/unicode_text.php.
+    require_once __DIR__ . '/../lib/unicode_text.php';
+    $pdf = new FhUnicodePdf();
     // The label sits inside FPDF's default 2 cm auto-break zone; without this every
     // page number spilled onto an extra blank page (pages were doubled).
     $pdf->SetAutoPageBreak(false);
@@ -117,22 +140,30 @@ try {
         );
         $pdf->useTemplate($templateId);
 
-        $pdf->SetFont('Arial', '', 10);
         $pdf->SetTextColor(0, 0, 0);
-        $pdf->SetY($size['height'] - $bottomMargin - $textHeight);
 
-        $pageLabel = 'Page ' . ($startNumber + $pageNumber - 1);
-        $cellWidth = $size['width'] - 20;
-        $alignment = 'C';
-
-        if ($position === 'left') {
-            $alignment = 'L';
-        } elseif ($position === 'right') {
-            $alignment = 'R';
+        $n = (string)($startNumber + $pageNumber - 1);
+        $total = (string)($startNumber + $totalPages - 1);
+        if ($format === 'number') {
+            $pageLabel = $n;
+        } elseif ($format === 'fraction') {
+            $pageLabel = $n . ' / ' . $total;
+        } else {
+            $pageLabel = strtr($labelTemplates[$labelLanguage][$format], ['{n}' => $n, '{total}' => $total]);
         }
 
-        $pdf->SetX(10);
-        $pdf->Cell($cellWidth, $textHeight, $pageLabel, 0, 0, $alignment);
+        // Same placement as before: 10 mm side margins, label centred in an 8 mm band whose
+        // bottom is 12 mm above the page edge.
+        $labelWidth = $pdf->fhTextWidth($pageLabel, 10);
+        if ($position === 'left') {
+            $x = 10;
+        } elseif ($position === 'right') {
+            $x = $size['width'] - 10 - $labelWidth;
+        } else {
+            $x = ($size['width'] - $labelWidth) / 2;
+        }
+        $baseline = $size['height'] - $bottomMargin - ($textHeight / 2) + 1.3;
+        $pdf->fhText($x, $baseline, $pageLabel, 10);
     }
 
     $pdf->Output('F', $outputPath);
@@ -147,7 +178,7 @@ try {
         $fileId = registerProcessedFile(
             $pdo,
             $user['id'],
-            $pdfOriginalName,
+            fh_output_name($_FILES['file']['name'] ?? null, 'numbered'), // T5-12: never the input's exact name
             $outputName,
             $outputPath,
             'application/pdf'
