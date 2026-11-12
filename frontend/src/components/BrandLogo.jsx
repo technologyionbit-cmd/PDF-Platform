@@ -1,12 +1,13 @@
 import logoHorizontalLight from '../assets/brand/fileaholic-logo-horizontal-light.svg';
 import logoHorizontalDark from '../assets/brand/fileaholic-logo-horizontal-dark.svg';
 import logoCompactLight from '../assets/brand/fileaholic-logo-compact-light.svg';
+import logoCompactDark from '../assets/brand/fileaholic-logo-compact-dark.svg';
 import iconLight from '../assets/brand/fileaholic-icon-light.svg';
 import iconDark from '../assets/brand/fileaholic-icon-dark.svg';
 
 const SOURCES = {
   horizontal: { light: logoHorizontalLight, dark: logoHorizontalDark },
-  compact: { light: logoCompactLight, dark: logoCompactLight },
+  compact: { light: logoCompactLight, dark: logoCompactDark },
   icon: { light: iconLight, dark: iconDark },
 };
 

@@ -44,6 +44,22 @@ so it never depends on an installed font. The two **i-dots are Folio Indigo**:
 a quiet signature that ties the wordmark to the mark. Lowercase keeps the long
 name friendly and compact.
 
+### The mark as the capital F
+
+In the **horizontal** and **compact** lockups the mark *is* the capital F of the
+name: it is followed directly by `ileaholic`, so the logo reads as one word,
+**Fileaholic**, never "F fileaholic". The construction is typographic, not
+eyeballed (see `initialLockup()` in `build-brand.mjs`):
+
+- the cap height of `ileaholic` (Inter cap height, the height of l and h)
+  equals the height of the F, and both share the same baseline;
+- the gap between the F and the i is Inter's own F-to-i spacing (the F's right
+  side-bearing plus the −2.5% tracking).
+
+The stacked **primary** lockup keeps the full lowercase wordmark under the mark,
+and the **wordmark-only** file keeps its own `f`, because there the mark is not
+standing in for the first letter.
+
 In running text, write the name **Fileaholic** (capital F, one word). Never
 "FileAholic", "File-aholic" or "FILEAHOLIC" (all-caps is allowed only inside
 uppercase UI labels).
@@ -58,8 +74,8 @@ All variants are generated from one definition by
 | Variant | Use for | Files (`brand/logo/` unless noted) |
 |---|---|---|
 | **Primary** (stacked: icon above wordmark) | Splash screens, about pages, print, social banners | `fileaholic-logo-primary-light.svg`, `-dark.svg` |
-| **Horizontal** (icon + wordmark) | Default: website header, emails, documents | `fileaholic-logo-horizontal-light.svg`, `-dark.svg`, `-mono-black.svg`, `-mono-white.svg` |
-| **Compact** (app tile + wordmark) | Tight spaces 20–32 px tall: mobile headers, toolbars | `fileaholic-logo-compact-light.svg`, `-dark.svg` |
+| **Horizontal** (mark as capital F + `ileaholic`) | Default: website header, emails, documents | `fileaholic-logo-horizontal-light.svg`, `-dark.svg`, `-mono-black.svg`, `-mono-white.svg` |
+| **Compact** (same lockup, cropped tight) | Tight spaces 20–32 px tall: mobile headers, toolbars | `fileaholic-logo-compact-light.svg`, `-dark.svg` |
 | **Icon only** | Avatars, loading states, when the name is already present | `fileaholic-icon-light.svg`, `-dark.svg`, `-mono-black.svg`, `-mono-white.svg` |
 | **Wordmark only** | Rare: legal lines, co-branding where the mark appears elsewhere | `fileaholic-wordmark-light.svg`, `-dark.svg` |
 | **App icon** (tile) | App launchers, PWA, store listings | `brand/app-icon/fileaholic-app-icon.svg`, PNGs 16–1024 |

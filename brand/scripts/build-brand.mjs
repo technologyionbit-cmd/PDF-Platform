@@ -76,11 +76,12 @@ function tileGroup(size, x = 0, y = 0, { gradient = true, id = 'fhTile' } = {}) 
 const font = fontkit.create(fs.readFileSync(path.join(ROOT, 'brand/fonts/inter-latin-700-normal.woff')));
 const UPM = font.unitsPerEm;
 const TRACKING = -0.025 * UPM; // tighter than default for a confident, compact wordmark
-const run = font.layout('fileaholic', { liga: false, clig: false, calt: false, dlig: false });
+const LAYOUT_FEATURES = { liga: false, clig: false, calt: false, dlig: false };
 const r6 = n => Math.round(n * 1000) / 1000;
 
 // Returns { letters: pathData, dots: pathData, width, ascender } in font units (y down, baseline 0).
-function wordmarkPaths() {
+function wordmarkPaths(text = 'fileaholic') {
+  const run = font.layout(text, LAYOUT_FEATURES);
   let x = 0;
   const letters = [];
   const dots = [];
@@ -134,23 +135,38 @@ const svg = (w, h, body, title) =>
 
 const H = 44; // F height in mark units = wordmark ascender height
 
-// The mark is drawn 1.25x the wordmark ascender and centred on it: a narrow F next to a
-// heavy lowercase wordmark otherwise looks undersized (optical compensation).
-const MARK_SCALE = 1.25;
+// ---------------------------------------------------------------- "F" + "ileaholic" lockup
+// In the horizontal and compact lockups the mark IS the capital F of "Fileaholic": the
+// mark is followed directly by "ileaholic", so the logo reads as one word instead of
+// "F fileaholic". Typesetting rules, so the mark behaves like a real capital:
+//   - the tail's cap height (Inter capHeight = 1490 units, the height of l/h) equals
+//     the F's height (44 mark units), and its baseline is the F's baseline (y = 54);
+//   - the F-to-i spacing is Inter's own: F right side-bearing + the wordmark tracking
+//     (the i's left side-bearing is already part of the outlined glyph).
+const TAIL = wordmarkPaths('ileaholic');
+const F_GLYPH = font.layout('F', LAYOUT_FEATURES).glyphs[0];
+const F_RSB = F_GLYPH.advanceWidth - F_GLYPH.bbox.maxX;
 
-function horizontal(theme) {
-  const k = MARK_SCALE;
-  const markW = (MARK.bounds.x + MARK.bounds.w) * k; // right edge of the F
-  const gap = 15;
-  const top = (64 * k - 64) / 2; // wordmark band offset so the F is centred on the ascender band
-  const wx = markW + gap;
-  const w = wx + wordmarkWidth(H) + 6;
-  const baseline = top + 54; // wordmark baseline aligned to the centre of the scaled F
-  const fCentre = (MARK.bounds.y + MARK.bounds.h / 2) * k; // 40
-  const wmCentre = baseline - H / 2;
-  const shift = fCentre - wmCentre;
-  return svg(w, 64 * k, markGroup(palettes[theme], `scale(${k})`) + wordmarkGroup(wx, baseline + shift, H, textColors[theme]), 'Fileaholic');
+// top/bottom: the lockup's vertical extent in mark units (null top = just above the i dots).
+function initialLockup(theme, { top = null, bottom, padLeft, padRight }) {
+  const s = MARK.bounds.h / font.capHeight; // tail scale: cap height = F height
+  const markRight = MARK.bounds.x + MARK.bounds.w; // the F's widest point (top sheet + fold)
+  const baseline = MARK.bounds.y + MARK.bounds.h; // 54
+  const tailTop = baseline - TAIL.ascender * s; // the i dots rise slightly above the F
+  if (top === null) top = Math.min(MARK.bounds.y, tailTop) - 1;
+  const left = MARK.bounds.x - padLeft;
+  const tx = markRight + (F_RSB + TRACKING) * s;
+  const w = tx + TAIL.width * s + padRight - left;
+  const h = bottom - top;
+  const c = textColors[theme];
+  const body = `<g transform="translate(${r6(-left)} ${r6(-top)})">` + markGroup(palettes[theme]) +
+    `<g transform="translate(${r6(tx)} ${baseline}) scale(${r6(s)})">` +
+    `<path d="${TAIL.letters}" fill="${c.text}"/><path d="${TAIL.dots}" fill="${c.dots}"/></g></g>`;
+  return svg(w, h, body, 'Fileaholic');
 }
+
+// Horizontal: default lockup, with the mark's own clear space (10 units) top and bottom.
+const horizontal = theme => initialLockup(theme, { top: 0, bottom: 64, padLeft: 13, padRight: 6 });
 
 function primaryStacked(theme) {
   const k = 1.75;
@@ -163,16 +179,8 @@ function primaryStacked(theme) {
   return svg(w, baseline + 14, body, 'Fileaholic');
 }
 
-function compact(theme) {
-  // App-tile + wordmark for tight spaces (nav bars, mobile headers; 20-32 px tall).
-  const tile = 48;
-  const gap = 12;
-  const h2 = tile * 0.66; // wordmark ascender relative to the tile
-  const wx = tile + gap;
-  const w = wx + wordmarkWidth(h2) + 2;
-  const body = tileGroup(tile, 0, 0, { id: `fhTileC${theme}` }) + wordmarkGroup(wx, tile / 2 + h2 / 2, h2, textColors[theme]);
-  return svg(w, tile, body, 'Fileaholic');
-}
+// Compact: the same lockup cropped tight, for 20-32 px tall slots (nav bars, toolbars).
+const compact = theme => initialLockup(theme, { bottom: 55, padLeft: 1, padRight: 1 });
 
 const iconOnly = theme => svg(64, 64, markGroup(palettes[theme]), 'Fileaholic');
 const wordmarkOnly = theme => svg(wordmarkWidth(H) + 2, H + 14, wordmarkGroup(1, H + 1, H, textColors[theme]), 'Fileaholic');
@@ -211,6 +219,7 @@ const out = {
   'frontend/src/assets/brand/fileaholic-logo-horizontal-light.svg': horizontal('light'),
   'frontend/src/assets/brand/fileaholic-logo-horizontal-dark.svg': horizontal('dark'),
   'frontend/src/assets/brand/fileaholic-logo-compact-light.svg': compact('light'),
+  'frontend/src/assets/brand/fileaholic-logo-compact-dark.svg': compact('dark'),
   'frontend/src/assets/brand/fileaholic-icon-light.svg': iconOnly('light'),
   'frontend/src/assets/brand/fileaholic-icon-dark.svg': iconOnly('dark'),
 };
