@@ -106,6 +106,8 @@ a.stat-card:hover { border-color: var(--fh-color-primary-border); transform: tra
 .cell-user-text { display: grid; min-width: 0; }
 .cell-user-text small { color: var(--fh-color-text-secondary); font-size: var(--fh-text-xs); }
 .data-table td .truncate { max-width: 360px; }
+/* Long file names / job labels (possible since T5-02) stay inside the table at tablet widths. */
+@media (max-width: 1279px) { .data-table td .truncate { max-width: 14rem; } }
 
 /* Notifications */
 .notif-list { display: grid; gap: 10px; margin-top: 16px; list-style: none; }

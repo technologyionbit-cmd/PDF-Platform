@@ -476,7 +476,8 @@
   .responsive-table.stack-lg td.cell-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
   .responsive-table.stack-lg td.cell-actions::before { content: none; }
   .responsive-table.stack-lg td.cell-actions > * + * { margin-inline-start: 0; }
-  .table-wrap { overflow-x: visible; }
+  /* only the wrappers of stacked admin tables: other tables keep scrolling inside their wrapper */
+  .table-wrap:has(> .responsive-table.stack-lg) { overflow-x: visible; }
   .responsive-table.stack-lg .cell-user-text small { overflow-wrap: anywhere; word-break: normal; }
 }
 

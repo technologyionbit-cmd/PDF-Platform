@@ -1000,7 +1000,7 @@ const es = {
   'dash.files.retention': P('Los resultados nuevos se eliminan automáticamente {count} día después de crearse, salvo que los conserves. Los archivos que conservas se quedan hasta que los elimines.', 'Los resultados nuevos se eliminan automáticamente {count} días después de crearse, salvo que los conserves. Los archivos que conservas se quedan hasta que los elimines.'),
   'dash.files.expiringSoon': P('{count} archivo se eliminará en las próximas 24 horas. Consérvalo si aún lo necesitas.', '{count} archivos se eliminarán en las próximas 24 horas. Consérvalos si aún los necesitas.'),
   'dash.files.quotaNear': 'Tu almacenamiento está casi lleno. Elimina o descarga los archivos que ya no necesites.',
-  'dash.col.expires': 'Eliminación automática',
+  'dash.col.expires': 'Eliminación',
   'dash.files.keptForever': 'Nunca (conservado)',
   'dash.files.keep': 'Conservar',
   'dash.files.keepLabel': 'Conservar «{name}» hasta que lo elimine',

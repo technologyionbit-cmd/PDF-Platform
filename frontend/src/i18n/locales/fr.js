@@ -999,7 +999,7 @@ const fr = {
   'dash.files.retention': P('Les nouveaux résultats sont supprimés automatiquement {count} jour après leur création, sauf si vous les conservez. Les fichiers conservés restent jusqu’à ce que vous les supprimiez.', 'Les nouveaux résultats sont supprimés automatiquement {count} jours après leur création, sauf si vous les conservez. Les fichiers conservés restent jusqu’à ce que vous les supprimiez.'),
   'dash.files.expiringSoon': P('{count} fichier sera supprimé dans les 24 heures. Conservez-le si vous en avez encore besoin.', '{count} fichiers seront supprimés dans les 24 heures. Conservez-les si vous en avez encore besoin.'),
   'dash.files.quotaNear': 'Votre espace de stockage est presque plein. Supprimez ou téléchargez les fichiers dont vous n’avez plus besoin.',
-  'dash.col.expires': 'Suppression automatique',
+  'dash.col.expires': 'Suppression',
   'dash.files.keptForever': 'Jamais (conservé)',
   'dash.files.keep': 'Conserver',
   'dash.files.keepLabel': 'Conserver « {name} » jusqu’à ce que je le supprime',
