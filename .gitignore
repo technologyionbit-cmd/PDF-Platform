@@ -5,6 +5,12 @@ dist/
 !.env.example
 
 # Private storage and legacy uploads: keep only the protection files
+# (files placed directly in backend/storage/ are ignored too; its sub-directories stay visible
+# so their .gitkeep files remain tracked)
+backend/storage/*
+!backend/storage/*/
+!backend/storage/.htaccess
+!backend/storage/web.config
 backend/storage/*/*
 !backend/storage/*/.gitkeep
 backend/uploads/*
@@ -26,3 +32,66 @@ backend/vendor/
 # Legacy credential files (configuration now lives in backend/.env)
 backend/firebase_service/firebase_credentials.json
 backend/firebase_service/vendor/
+
+# Graphify knowledge graph output (generated locally)
+graphify-out/
+
+# Private keys and certificates
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+
+# Firebase / Google service-account credentials
+*firebase-adminsdk*.json
+firebase_credentials*.json
+service-account*.json
+service_account*.json
+serviceAccount*.json
+
+# Database dumps and backups. The schema, seed and migration files in
+# backend/database/ stay tracked: add new SQL files there.
+*.sql
+!backend/database/*.sql
+!backend/database/migrations/*.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local IDE and Claude settings
+.idea/
+*.swp
+*.suo
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Coverage and test artifacts
+coverage/
+.nyc_output/
+.phpunit.cache/
+.phpunit.result.cache
+test-results/
+playwright-report/
