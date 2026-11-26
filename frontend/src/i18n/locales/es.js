@@ -1060,7 +1060,7 @@ const es = {
   'errc.upload_partial': 'El archivo solo se subió en parte. Inténtalo de nuevo.',
   'errc.upload_failed': 'No se pudo subir el archivo. Inténtalo de nuevo.',
   'errc.file_empty': 'El archivo está vacío.',
-  'errc.too_many_files': 'Demasiados archivos (máximo {max}).',
+'errc.too_many_files': 'Puedes subir un máximo de {max} imágenes. Si quieres subir más, suscríbete a una cuenta Premium.',
   'errc.file_type_unsupported': 'Esta herramienta no admite este tipo de archivo.',
   'errc.pdf_invalid': 'El archivo no es un documento PDF válido.',
   'errc.pdf_damaged': 'El PDF parece dañado y no se puede procesar.',

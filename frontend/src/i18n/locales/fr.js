@@ -1059,7 +1059,7 @@ const fr = {
   'errc.upload_partial': 'Le fichier n’a été envoyé que partiellement. Veuillez réessayer.',
   'errc.upload_failed': 'Le fichier n’a pas pu être envoyé. Veuillez réessayer.',
   'errc.file_empty': 'Le fichier est vide.',
-  'errc.too_many_files': 'Trop de fichiers (maximum {max}).',
+  'errc.too_many_files': 'Vous pouvez téléverser un maximum de {max} images. Si vous souhaitez en téléverser davantage, abonnez-vous à un compte Premium.',
   'errc.file_type_unsupported': 'Ce type de fichier n’est pas pris en charge par cet outil.',
   'errc.pdf_invalid': 'Le fichier n’est pas un document PDF valide.',
   'errc.pdf_damaged': 'Le PDF semble endommagé et ne peut pas être traité.',

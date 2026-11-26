@@ -94,16 +94,38 @@ export function translateMessage(message, { lang, dict, t }, depth = 0) {
 export function translateError(err, { lang, dict, t }) {
   if (!err) return '';
   const data = err.data && typeof err.data === 'object' ? err.data : err;
-  const message = (typeof err.message === 'string' && err.message) || (typeof data.message === 'string' && data.message) || '';
-  const code = err.code || data.error_code || '';
-  const rawParams = err.params || data.error_params || {};
-  const params = rawParams.count === undefined && typeof rawParams.seconds === 'number' ? { ...rawParams, count: rawParams.seconds } : rawParams;
+  const message =
+    (typeof err.message === 'string' && err.message) ||
+    (typeof data.message === 'string' && data.message) ||
+    '';
+  const code = err.code || data.error_code || data.code || '';
+  const rawParams = err.params || data.error_params || data.params || {};
+  const params = { ...rawParams };
+
+  if (params.count === undefined && typeof params.seconds === 'number') {
+    params.count = params.seconds;
+  }
+
+  if (code === 'too_many_files' && params.max === undefined && message) {
+    const match = /\bmaximum of (\d+)\b|\b(\d+)\s+(?:files|images)\b/i.exec(message);
+    const extracted = match?.[1] || match?.[2];
+    if (extracted) {
+      params.max = Number(extracted);
+    }
+  }
+
   const hasCode = code && dict && Object.prototype.hasOwnProperty.call(dict, `errc.${code}`);
   if (lang === 'en' || !dict) return message || (code ? t(`errc.${code}`, params) : '');
+
+  if (code === 'too_many_files' && hasCode) {
+    return t(`errc.${code}`, params);
+  }
+
   if (message) {
     const exact = translateMessage(message, { lang, dict, t });
     if (exact !== message) return exact;
   }
+
   if (hasCode && code !== 'unknown_error') return t(`errc.${code}`, params);
   return message || (hasCode ? t(`errc.${code}`, params) : '');
 }

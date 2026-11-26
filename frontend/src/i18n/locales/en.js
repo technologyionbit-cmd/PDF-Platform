@@ -808,7 +808,7 @@ const en = {
   'errc.upload_partial': 'The file was only partially uploaded. Please try again.',
   'errc.upload_failed': 'The file could not be uploaded. Please try again.',
   'errc.file_empty': 'The file is empty.',
-  'errc.too_many_files': 'Too many files (maximum {max}).',
+  'errc.too_many_files': 'You can upload a maximum of {max} images. If you want to upload more, subscribe to a Premium account.',
   'errc.file_type_unsupported': 'This file type is not supported by this tool.',
   'errc.pdf_invalid': 'The file is not a valid PDF document.',
   'errc.pdf_damaged': 'The PDF appears to be damaged and cannot be processed.',

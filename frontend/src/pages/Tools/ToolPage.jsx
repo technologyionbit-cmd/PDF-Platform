@@ -198,7 +198,7 @@ export default function ToolPage({ toolId }) {
         setPhase('done');
         clearPending(tool.id);
       } else {
-        setError({ message: data.message || t('error.toolFailed', { tool: toolName }), status, code: data.error_code, params: data.error_params });
+        setError({ message: data.message || '', status, code: data.code || data.error_code, params: data.params || data.error_params });
         setPhase('error');
       }
     } catch (err) {

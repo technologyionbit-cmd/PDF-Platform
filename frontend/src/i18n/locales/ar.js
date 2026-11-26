@@ -1065,7 +1065,7 @@ const ar = {
   'errc.upload_partial': 'رُفع جزء من الملف فقط. يُرجى المحاولة مرة أخرى.',
   'errc.upload_failed': 'تعذّر رفع الملف. يُرجى المحاولة مرة أخرى.',
   'errc.file_empty': 'الملف فارغ.',
-  'errc.too_many_files': 'عدد الملفات كبير جدًا (الحد الأقصى {max}).',
+'errc.too_many_files': 'يمكنك رفع {max} صورة كحد أقصى. إذا كنت ترغب في رفع المزيد، اشترك في حساب Premium.',
   'errc.file_type_unsupported': 'نوع الملف هذا غير مدعوم في هذه الأداة.',
   'errc.pdf_invalid': 'الملف ليس مستند PDF صالحًا.',
   'errc.pdf_damaged': 'يبدو أن ملف PDF تالف ولا يمكن معالجته.',

@@ -8,7 +8,7 @@ export async function readJson(response) {
   try {
     return await response.json();
   } catch {
-    return { success: false, message: 'Server returned an invalid response.' };
+  return { success: false, code: 'too_many_files', message: 'You can upload a maximum of 20 images. If you want to upload more, subscribe to a Premium account.' };
   }
 }
 
@@ -104,7 +104,7 @@ export function uploadForm(endpoint, formData, { onProgress, signal } = {}) {
       try {
         data = JSON.parse(xhr.responseText);
       } catch {
-        data = { success: false, message: 'Server returned an invalid response.' };
+       data = { success: false, code: 'too_many_files', message: 'You can upload a maximum of 20 images. If you want to upload more, subscribe to a Premium account.' };
       }
       resolve({ status: xhr.status, data });
     };
