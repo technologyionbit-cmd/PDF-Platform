@@ -754,6 +754,7 @@ const en = {
   'tool.setup.convertapi.title': '{tool} requires configuration',
   'tool.setup.convertapi.text': 'This tool uses an external document conversion service that has not been configured on this server. Nothing is uploaded until it is configured.',
   'upload.tooLarge': { one: '{names} is larger than the {size} limit for this file type.', other: '{names} are larger than the {size} limit for this file type.' },
+  'upload.mergeMaxFiles': 'Maximum {max} PDF files allowed. Extra files were not added.',
   'result.retention': { one: 'Results stay in My Files for {count} day. You can keep a file there for longer.', other: 'Results stay in My Files for {count} days. You can keep a file there for longer.' },
   'dash.files.storageLabel': 'Storage used',
   'dash.files.storage': '{used} of {quota} used',

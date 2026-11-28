@@ -85,25 +85,61 @@ export default function ToolPage({ toolId }) {
 
   const setOption = useCallback((key, value) => { setOptions((o) => ({ ...o, [key]: value })); setNotice(''); }, []);
 
-  const addFiles = (slot, incoming) => {
-    setRejected('');
-    setNotice('');
-    // Same per-file limit the server enforces (capabilities.php); checked before uploading.
-    const limit = uploadLimit(caps, slot.kind);
-    const tooBig = limit ? incoming.filter((f) => f.size > limit) : [];
-    const list = tooBig.length ? incoming.filter((f) => !tooBig.includes(f)) : incoming;
-    if (tooBig.length) {
-      setRejected(t('upload.tooLarge', { count: tooBig.length, names: tooBig.map((f) => `“${f.name}”`).join(', '), size: formatFileSize(limit) }));
-    }
+  
+const addFiles = (slot, incoming) => {
+  setRejected('');
+  setNotice('');
+
+  const limit = uploadLimit(caps, slot.kind);
+  const tooBig = limit
+    ? incoming.filter((f) => f.size > limit)
+    : [];
+
+  let list = tooBig.length
+    ? incoming.filter((f) => !tooBig.includes(f))
+    : incoming;
+
+  if (tooBig.length) {
+    setRejected(
+      t('upload.tooLarge', {
+        count: tooBig.length,
+        names: tooBig.map((f) => `“${f.name}”`).join(', '),
+        size: formatFileSize(limit),
+      })
+    );
+  }
+
+  if (!list.length) return;
+
+  if (tool.id === 'merge-pdf') {
+    const maxFiles = 20;
+    const currentCount = (files[slot.id] || []).length;
+    const available = Math.max(0, maxFiles - currentCount);
+
+    if (list.length > available) {
+  setRejected(
+    t('upload.mergeMaxFiles', { max: 20 })
+  );
+  list = list.slice(0, available);
+}
+
     if (!list.length) return;
-    setFiles((prev) => {
-      const current = prev[slot.id] || [];
-      const next = slot.multiple ? [...current, ...list] : [list[0]];
-      return { ...prev, [slot.id]: next };
-    });
-    // A new primary PDF invalidates page-specific settings.
-    if (slot === primarySlot && !slot.multiple) setOptions(toolDefaults(tool));
-  };
+  }
+
+  setFiles((prev) => {
+    const current = prev[slot.id] || [];
+    const next = slot.multiple
+      ? [...current, ...list]
+      : [list[0]];
+
+    return { ...prev, [slot.id]: next };
+  });
+
+  if (slot === primarySlot && !slot.multiple) {
+    setOptions(toolDefaults(tool));
+  }
+};
+
   const removeFile = (slot, index) => {
     setNotice('');
     setFiles((prev) => ({ ...prev, [slot.id]: prev[slot.id].filter((_, i) => i !== index) }));

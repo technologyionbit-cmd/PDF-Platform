@@ -48,7 +48,21 @@ export const TOOLS = [
     endpoint: 'merge.php', engine: 'standard', mode: 'process', output: 'PDF',
     inputs: [{ id: 'files', field: 'files[]', kind: 'pdf', multiple: true, min: 2, reorder: true, label: 'PDF files' }],
     options: 'merge', action: 'Merge PDF', processing: 'Merging your PDFs',
-    validate: ({ files }) => ((files.files || []).length < 2 ? 'Please select at least 2 PDF files to merge.' : null),
+
+  validate: ({ files }) => {
+    const count = (files.files || []).length;
+
+    if (count < 2) {
+    return 'Please select at least 2 PDF files to merge.';
+  }
+
+    if (count > 20) {
+    return 'Maximum 20 PDF files allowed per merge.';
+  }
+
+  return null;
+},
+
     keywords: 'combine join append',
   },
   {

@@ -1006,6 +1006,7 @@ const es = {
   'tool.setup.convertapi.title': '{tool} requiere configuración',
   'tool.setup.convertapi.text': 'Esta herramienta usa un servicio externo de conversión de documentos que no está configurado en este servidor. No se sube ningún archivo hasta que esté configurado.',
   'upload.tooLarge': P('{names} supera el límite de {size} para este tipo de archivo.', '{names} superan el límite de {size} para este tipo de archivo.'),
+  'upload.mergeMaxFiles': 'Se permiten como máximo {max} archivos PDF. Los archivos adicionales no se agregaron.',
   'result.retention': P('Los resultados se guardan en Mis archivos durante {count} día. Puedes conservar un archivo allí durante más tiempo.', 'Los resultados se guardan en Mis archivos durante {count} días. Puedes conservar un archivo allí durante más tiempo.'),
   'dash.files.storageLabel': 'Almacenamiento usado',
   'dash.files.storage': '{used} de {quota} usados',
