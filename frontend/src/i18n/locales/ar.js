@@ -349,6 +349,18 @@ const ar = {
   'opt.resize.originalText': 'الإبقاء على مقاس كل صفحة',
   'opt.resize.hint': 'تحتفظ الصفحات العمودية والأفقية باتجاهها.',
   'opt.watermark.label': 'نص العلامة المائية',
+
+'opt.watermark.pageSelection': 'إضافة العلامة المائية إلى',
+'opt.watermark.allPages': 'جميع الصفحات',
+'opt.watermark.specificPages': 'صفحات محددة',
+'opt.watermark.choosePages': 'اختاري الصفحات',
+'opt.watermark.selectedCount': 'عدد الصفحات المحددة: {count}',
+'opt.watermark.previousPages': 'الصفحات السابقة',
+'opt.watermark.nextPages': 'الصفحات التالية',
+'opt.watermark.jumpToPage': 'الانتقال إلى الصفحة',
+'opt.watermark.goToPage': 'انتقال',
+'opt.watermark.selectOnePage': 'يرجى تحديد صفحة واحدة على الأقل.',
+
   'opt.watermark.hint': '{len}/{max} حرفًا · يوضع في منتصف كل صفحة',
   'opt.watermark.tooLong': 'يجب ألا يتجاوز نص العلامة المائية 200 حرف.',
   'opt.watermark.placeholder': 'مثل: سرّي',

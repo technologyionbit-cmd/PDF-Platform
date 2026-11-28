@@ -290,18 +290,205 @@ function ResizeOptions({ options, set, disabled }) {
 }
 
 // ------------------------------------------------------------------ Watermark
-function WatermarkOptions({ options, set, disabled }) {
+const WATERMARK_PAGE_BATCH = 48;
+
+function WatermarkOptions({ options, set, info, disabled }) {
   const t = useT();
   const id = useId();
   const len = [...String(options.text || '')].length;
+  const total = info?.pageCount || 0;
+  const [groupIndex, setGroupIndex] = useState(0);
+  const [pageNumber, setPageNumber] = useState('');
+
+  const selected = useMemo(() => {
+    const parsed = parsePageList(options.pages || '', total);
+    return new Set(parsed.pages || []);
+  }, [options.pages, total]);
+
+  const lastGroup = Math.max(0, Math.ceil(total / WATERMARK_PAGE_BATCH) - 1);
+  const currentGroup = Math.min(groupIndex, lastGroup);
+  const firstPage = currentGroup * WATERMARK_PAGE_BATCH + 1;
+  const visibleCount = Math.max(0, Math.min(WATERMARK_PAGE_BATCH, total - firstPage + 1));
+  const visiblePages = Array.from({ length: visibleCount }, (_, i) => firstPage + i);
+
+  const saveSelection = (pages) => {
+    set('pages', formatPageList([...pages].sort((a, b) => a - b)));
+  };
+
+  const togglePage = (page) => {
+    const next = new Set(selected);
+    if (next.has(page)) next.delete(page);
+    else next.add(page);
+    saveSelection(next);
+  };
+
+  const number = Number(pageNumber);
+  const canSelect = pageNumber !== '' && Number.isInteger(number) && number >= 1 && number <= total;
+
+  const selectByNumber = () => {
+    if (!canSelect) return;
+    const next = new Set(selected);
+    next.add(number);
+    saveSelection(next);
+    setGroupIndex(Math.floor((number - 1) / WATERMARK_PAGE_BATCH));
+    setPageNumber('');
+  };
+
   return (
     <>
-      <Field label={t('opt.watermark.label')} htmlFor={id} hint={t('opt.watermark.hint', { len: formatNumber(len), max: formatNumber(200) })} error={len > 200 ? t('opt.watermark.tooLong') : ''}>
-        <input id={id} className="input" dir="auto" value={options.text} placeholder={t('opt.watermark.placeholder')} onChange={(e) => set('text', e.target.value)} disabled={disabled} maxLength={400} />
+      <PageCountNote info={info} />
+      <Segmented
+        name="watermark-pages"
+        label={t('opt.watermark.pageSelection')}
+        value={options.pageMode || 'all'}
+        onChange={(value) => set('pageMode', value)}
+        disabled={disabled}
+        options={[
+          { value: 'all', label: t('opt.watermark.allPages') },
+          { value: 'specific', label: t('opt.watermark.specificPages') },
+        ]}
+      />
+
+      {options.pageMode === 'specific' && total > 0 && (
+        <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <legend className="field-label" style={{ marginBlock: 12 }}>
+            {t('opt.watermark.choosePages')}
+          </legend>
+          <p className="option-note" aria-live="polite" style={{ marginBlock: 8 }}>
+            {t('opt.watermark.selectedCount', { count: selected.size })}
+          </p>
+
+          <div
+            dir="ltr"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))',
+              gap: 8,
+              marginBlock: 12,
+            }}
+          >
+            {visiblePages.map((page) => (
+              <button
+                key={page}
+                type="button"
+                className={`btn btn-sm ${selected.has(page) ? 'btn-primary' : 'btn-ghost'}`}
+                style={{
+                  width: '100%',
+                  minWidth: 0,
+                  minHeight: 44,
+                  borderRadius: 9,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  backgroundColor: selected.has(page) ? undefined : 'var(--surface-2, #f3f4f8)',
+                  border: selected.has(page)
+                    ? '1px solid transparent'
+                    : '1px solid var(--border, #dfe2eb)',
+                }}
+                aria-label={t('common.pageN', { n: page })}
+                aria-pressed={selected.has(page)}
+                onClick={() => togglePage(page)}
+                disabled={disabled}
+              >
+                {selected.has(page) && <Icon name="check" size={14} />}
+                {formatNumber(page)}
+              </button>
+            ))}
+          </div>
+
+          <p className="option-hint">{t('opt.watermark.selectHint')}</p>
+
+          {total > WATERMARK_PAGE_BATCH && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBlock: 12 }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setGroupIndex(currentGroup - 1)}
+                disabled={disabled || currentGroup === 0}
+              >
+                {t('opt.watermark.previousPages')}
+              </button>
+              <span className="option-note" dir="ltr" style={{ margin: 0 }}>
+                {formatNumber(firstPage)}–{formatNumber(firstPage + visibleCount - 1)} / {formatNumber(total)}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setGroupIndex(currentGroup + 1)}
+                disabled={disabled || currentGroup >= lastGroup}
+              >
+                {t('opt.watermark.nextPages')}
+              </button>
+            </div>
+          )}
+
+          <div style={{ marginBlock: 16 }}>
+            <Field label={t('opt.watermark.jumpToPage')} htmlFor={`${id}-page`}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  alignItems: 'stretch',
+                  gap: 10,
+                  width: '100%',
+                }}
+              >
+                <NumberInput
+                  id={`${id}-page`}
+                  value={pageNumber}
+                  onChange={setPageNumber}
+                  min={1}
+                  max={total}
+                  disabled={disabled}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{
+                    width: 'auto',
+                    minHeight: 44,
+                    paddingInline: 16,
+                    whiteSpace: 'nowrap',
+                    alignSelf: 'stretch',
+                  }}
+                  onClick={selectByNumber}
+                  disabled={disabled || !canSelect}
+                >
+                  {t('opt.watermark.goToPage')}
+                </button>
+              </div>
+            </Field>
+          </div>
+
+          {selected.size === 0 && (
+            <p className="option-note is-warn">{t('opt.watermark.selectOnePage')}</p>
+          )}
+        </fieldset>
+      )}
+
+      <Field
+        label={t('opt.watermark.label')}
+        htmlFor={id}
+        hint={t('opt.watermark.hint', { len: formatNumber(len), max: formatNumber(200) })}
+        error={len > 200 ? t('opt.watermark.tooLong') : ''}
+      >
+        <input
+          id={id}
+          className="input"
+          dir="auto"
+          value={options.text}
+          placeholder={t('opt.watermark.placeholder')}
+          onChange={(e) => set('text', e.target.value)}
+          disabled={disabled}
+          maxLength={400}
+        />
       </Field>
       <div className="preview-sheet" aria-hidden="true">
         <span className="preview-lines"><span /><span /><span /><span /><span /><span /></span>
-        <span className="preview-watermark" dir="auto">{options.text?.trim() || t('opt.watermark.preview')}</span>
+        <span className="preview-watermark" dir="auto">
+          {options.text?.trim() || t('opt.watermark.preview')}
+        </span>
       </div>
     </>
   );

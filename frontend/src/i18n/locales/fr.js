@@ -343,6 +343,18 @@ const fr = {
   'opt.resize.originalText': 'Conserver la taille de chaque page',
   'opt.resize.hint': 'Les pages en portrait et en paysage conservent leur orientation.',
   'opt.watermark.label': 'Texte du filigrane',
+
+'opt.watermark.pageSelection': 'Appliquer le filigrane à',
+'opt.watermark.allPages': 'Toutes les pages',
+'opt.watermark.specificPages': 'Pages spécifiques',
+'opt.watermark.choosePages': 'Sélectionner les pages',
+'opt.watermark.selectedCount': '{count} pages sélectionnées',
+'opt.watermark.previousPages': 'Pages précédentes',
+'opt.watermark.nextPages': 'Pages suivantes',
+'opt.watermark.jumpToPage': 'Aller à la page',
+'opt.watermark.goToPage': 'Aller',
+'opt.watermark.selectOnePage': 'Veuillez sélectionner au moins une page.',
+
   'opt.watermark.hint': '{len}/{max} caractères · placé au centre de chaque page',
   'opt.watermark.tooLong': 'Le texte du filigrane doit contenir 200 caractères au maximum.',
   'opt.watermark.placeholder': 'par ex. CONFIDENTIEL',

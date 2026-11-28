@@ -344,6 +344,18 @@ const es = {
   'opt.resize.originalText': 'Mantener el tamaño de cada página',
   'opt.resize.hint': 'Las páginas verticales y horizontales conservan su orientación.',
   'opt.watermark.label': 'Texto de la marca de agua',
+
+'opt.watermark.pageSelection': 'Aplicar marca de agua a',
+'opt.watermark.allPages': 'Todas las páginas',
+'opt.watermark.specificPages': 'Páginas específicas',
+'opt.watermark.choosePages': 'Seleccionar páginas',
+'opt.watermark.selectedCount': '{count} páginas seleccionadas',
+'opt.watermark.previousPages': 'Páginas anteriores',
+'opt.watermark.nextPages': 'Páginas siguientes',
+'opt.watermark.jumpToPage': 'Ir a la página',
+'opt.watermark.goToPage': 'Ir',
+'opt.watermark.selectOnePage': 'Selecciona al menos una página.',
+
   'opt.watermark.hint': '{len}/{max} caracteres · se coloca en el centro de cada página',
   'opt.watermark.tooLong': 'El texto de la marca de agua debe tener 200 caracteres como máximo.',
   'opt.watermark.placeholder': 'p. ej., CONFIDENCIAL',

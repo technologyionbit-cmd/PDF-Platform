@@ -317,19 +317,41 @@ export const TOOLS = [
   },
   {
     id: 'watermark-pdf', jobSlug: 'watermark', name: 'Watermark PDF', category: 'edit',
-    short: 'Stamp text across every page.',
-    description: 'Stamp a text watermark across the centre of every page.',
+    short: 'Stamp text on all or selected pages.',
+    description: 'Stamp a text watermark across the centre of all or selected pages.',
     endpoint: 'watermark.php', engine: 'standard', mode: 'process', output: 'PDF',
-    inputs: pdf1(), options: 'watermark', defaults: { text: '' },
+    inputs: pdf1(),
+    options: 'watermark',
+    defaults: { text: '', pageMode: 'all', pages: '' },
     action: 'Add watermark', processing: 'Adding your watermark',
-    validate: ({ files, options }) => {
+    validate: ({ files, options, info }) => {
       if ((files.file || []).length !== 1) return 'Please select exactly 1 PDF file to watermark.';
-      const t = String(options.text || '').trim();
-      if (!t) return 'Please enter watermark text.';
-      if ([...t].length > 200) return 'Watermark text must be 200 characters or fewer.';
+      const text = String(options.text || '').trim();
+      if (!text) return 'Please enter watermark text.';
+      if ([...text].length > 200) return 'Watermark text must be 200 characters or fewer.';
+
+      const pageMode = options.pageMode || 'all';
+      if (pageMode !== 'all' && pageMode !== 'specific') return 'Invalid page selection mode.';
+
+      if (pageMode === 'specific') {
+        const total = info?.pageCount || 0;
+        if (!total) return 'Unable to read the PDF page count.';
+
+        const result = parsePageList(options.pages || '', total);
+        if (result.error) return result.error;
+        if (!result.pages.length) return 'Please select at least one page.';
+      }
       return null;
     },
-    append: (fd, { options }) => fd.append('watermark_text', String(options.text).trim()),
+    append: (fd, { options, info }) => {
+      fd.append('watermark_text', String(options.text).trim());
+      const pageMode = options.pageMode || 'all';
+      fd.append('page_mode', pageMode);
+      if (pageMode === 'specific') {
+        const result = parsePageList(options.pages || '', info?.pageCount || 0);
+        fd.append('pages', result.pages.join(','));
+      }
+    },
     keywords: 'stamp confidential draft',
   },
   {

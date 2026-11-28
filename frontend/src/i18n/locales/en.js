@@ -312,6 +312,18 @@ const en = {
   'opt.resize.originalText': 'Keep each page’s size',
   'opt.resize.hint': 'Portrait and landscape pages keep their orientation.',
   'opt.watermark.label': 'Watermark text',
+
+  'opt.watermark.pageSelection': 'Apply watermark to',
+  'opt.watermark.allPages': 'All pages',
+  'opt.watermark.specificPages': 'Specific pages',
+  'opt.watermark.choosePages': 'Select pages',
+  'opt.watermark.selectedCount': '{count} pages selected',
+  'opt.watermark.previousPages': 'Previous pages',
+  'opt.watermark.nextPages': 'Next pages',
+  'opt.watermark.jumpToPage': 'Jump to page',
+  'opt.watermark.goToPage': 'Go',
+  'opt.watermark.selectOnePage': 'Please select at least one page.',
+
   'opt.watermark.hint': '{len}/{max} characters · placed in the centre of every page',
   'opt.watermark.tooLong': 'Watermark text must be 200 characters or fewer.',
   'opt.watermark.placeholder': 'e.g. CONFIDENTIAL',
