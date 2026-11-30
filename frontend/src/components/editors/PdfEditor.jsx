@@ -1,17 +1,17 @@
-
-/* Legacy editor (pre-Task 2) – behaviour unchanged; only styling/labels were updated. */
+/* Legacy editor (pre-Task 2) – behaviour unchanged; export uses rasterized overlays. */
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/immutability */
 import { useState, useEffect, useRef } from "react";
 import { API_BASE, apiFetch } from "../../config";
 import { useI18n } from "../../i18n";
 import { acquirePdf } from "../../services/pdf";
 import * as fabric from "fabric";
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, rgb } from "pdf-lib";
+
 // pdf.js runs on the app's single shared worker (services/pdf.js, Task 4 Phase 3).
 
 const PdfEditor = ({ file, onCancel }) => {
   const { t, te } = useI18n();
+
   const [pdfDoc, setPdfDoc] = useState(null);
   const [totalPages, setTotalPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -29,7 +29,6 @@ const PdfEditor = ({ file, onCancel }) => {
   const [loadFailed, setLoadFailed] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState("");
 
-  // Latest exported object URL (a ref, so cleanup never sees a stale value and revokes it).
   const downloadUrlRef = useRef("");
 
   const activeModeRef = useRef(activeMode);
@@ -51,41 +50,41 @@ const PdfEditor = ({ file, onCancel }) => {
   const fabricCanvasRef = useRef(null);
   const renderTaskRef = useRef(null);
 
-  // Store canvas JSON data per page
   const pageDataRef = useRef({});
-  // Reference-counted pdf.js document of the current file (released on unmount / file change).
   const pdfHandleRef = useRef(null);
 
   useEffect(() => {
     if (file) {
       loadPdf(file);
     }
+
     return () => {
       cleanup();
     };
   }, [file]);
 
   const cleanup = () => {
-    // Order: stop rendering, then let the document go (services/pdf.js destroys it), then the canvas.
     if (renderTaskRef.current) {
       renderTaskRef.current.cancel();
       renderTaskRef.current = null;
     }
+
     if (pdfHandleRef.current) {
       pdfHandleRef.current.release();
       pdfHandleRef.current = null;
     }
+
     if (fabricCanvasRef.current) {
       fabricCanvasRef.current.dispose();
       fabricCanvasRef.current = null;
     }
+
     if (downloadUrlRef.current) {
       URL.revokeObjectURL(downloadUrlRef.current);
       downloadUrlRef.current = "";
     }
   };
 
-  // Load PDF and handle invalid or corrupted files.
   const loadPdf = async (file) => {
     try {
       setProcessing(true);
@@ -156,10 +155,11 @@ const PdfEditor = ({ file, onCancel }) => {
 
       const renderContext = {
         canvasContext: context,
-        viewport: viewport
+        viewport
       };
 
       const task = page.render(renderContext);
+
       renderTaskRef.current = pdfHandleRef.current
         ? pdfHandleRef.current.track(task)
         : task;
@@ -189,7 +189,7 @@ const PdfEditor = ({ file, onCancel }) => {
       canvas = new fabric.Canvas(canvasRef.current, {
         width,
         height,
-        selection: true,
+        selection: true
       });
 
       fabricCanvasRef.current = canvas;
@@ -230,6 +230,7 @@ const PdfEditor = ({ file, onCancel }) => {
         })
         .catch((err) => {
           console.error("Failed to load canvas state:", err);
+
           updateDrawingMode(
             canvas,
             activeModeRef.current,
@@ -312,7 +313,7 @@ const PdfEditor = ({ file, onCancel }) => {
         if (objType.includes("text")) {
           activeObj.set({
             fill: textColor,
-            fontSize: fontSize
+            fontSize
           });
         } else if (
           objType !== "image" &&
@@ -320,7 +321,7 @@ const PdfEditor = ({ file, onCancel }) => {
         ) {
           activeObj.set({
             stroke: strokeColor,
-            strokeWidth: strokeWidth
+            strokeWidth
           });
         }
 
@@ -332,7 +333,6 @@ const PdfEditor = ({ file, onCancel }) => {
   const handleMouseDown = (opt) => {
     if (!fabricCanvasRef.current) return;
 
-    // Safely resolve the pointer coordinates for Fabric 7
     let pt = { x: 100, y: 100 };
 
     if (opt.scenePoint) {
@@ -369,7 +369,7 @@ const PdfEditor = ({ file, onCancel }) => {
         fontSize: currentFontSize,
         fontFamily: "Arial",
         selectable: true,
-        evented: true,
+        evented: true
       });
 
       fabricCanvasRef.current.add(text);
@@ -390,7 +390,7 @@ const PdfEditor = ({ file, onCancel }) => {
         stroke: currentStrokeColor,
         strokeWidth: currentStrokeWidth,
         selectable: true,
-        evented: true,
+        evented: true
       });
 
       fabricCanvasRef.current.add(rect);
@@ -408,7 +408,7 @@ const PdfEditor = ({ file, onCancel }) => {
         stroke: currentStrokeColor,
         strokeWidth: currentStrokeWidth,
         selectable: true,
-        evented: true,
+        evented: true
       });
 
       fabricCanvasRef.current.add(ellipse);
@@ -423,7 +423,7 @@ const PdfEditor = ({ file, onCancel }) => {
           stroke: currentStrokeColor,
           strokeWidth: currentStrokeWidth,
           selectable: true,
-          evented: true,
+          evented: true
         }
       );
 
@@ -476,9 +476,11 @@ const PdfEditor = ({ file, onCancel }) => {
     if (activeObjects.length) {
       fabricCanvasRef.current.discardActiveObject();
 
-      activeObjects.forEach(function (object) {
+      activeObjects.forEach((object) => {
         fabricCanvasRef.current.remove(object);
       });
+
+      fabricCanvasRef.current.requestRenderAll();
     }
   };
 
@@ -486,7 +488,6 @@ const PdfEditor = ({ file, onCancel }) => {
     const newPage = currentPage + delta;
 
     if (newPage > 0 && newPage <= totalPages) {
-      // ONLY save if we actually have a canvas instance
       if (fabricCanvasRef.current) {
         pageDataRef.current[currentPage] =
           fabricCanvasRef.current.toJSON([
@@ -504,9 +505,12 @@ const PdfEditor = ({ file, onCancel }) => {
     }
   };
 
+  
   const hexToRgb = (hex) => {
     const result =
-      /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(
+        hex || ""
+      );
 
     return result
       ? {
@@ -519,12 +523,12 @@ const PdfEditor = ({ file, onCancel }) => {
 
   const exportPdf = async () => {
     if (!pdfDoc || totalPages <= 0 || loadFailed) return;
-
     try {
       setProcessing(true);
+      setError("");
       setMessage(t("editor.exporting"));
 
-      // Save current page state robustly before export
+      // Save current page before exporting.
       if (fabricCanvasRef.current) {
         pageDataRef.current[currentPage] =
           fabricCanvasRef.current.toJSON([
@@ -532,37 +536,13 @@ const PdfEditor = ({ file, onCancel }) => {
             "originalTextBounds",
             "coverColor",
             "isTextOverlay",
+            "isEditCover",
             "pdfItem"
           ]);
       }
 
-      // Read the original bytes when exporting (no second copy is kept in memory while editing).
       const pdfBytes = await file.arrayBuffer();
       const pdfLibDoc = await PDFDocument.load(pdfBytes);
-
-      pdfLibDoc.registerFontkit(fontkit);
-
-      let customFont;
-
-      try {
-        const fontResponse = await fetch(
-          "/fonts/NotoNaskhArabic-Regular.ttf"
-        );
-
-        const fontBuffer = await fontResponse.arrayBuffer();
-        customFont = await pdfLibDoc.embedFont(fontBuffer);
-      } catch (e) {
-        console.warn(
-          "Could not load custom font, falling back to Helvetica",
-          e
-        );
-        customFont = null;
-      }
-
-      const helveticaFont = await pdfLibDoc.embedFont(
-        StandardFonts.Helvetica
-      );
-
       const pages = pdfLibDoc.getPages();
 
       for (let i = 0; i < pages.length; i++) {
@@ -570,412 +550,235 @@ const PdfEditor = ({ file, onCancel }) => {
         const pageData = pageDataRef.current[pageNum];
 
         if (
-          pageData &&
-          pageData.objects &&
-          pageData.objects.length > 0
+          !pageData ||
+          !Array.isArray(pageData.objects) ||
+          pageData.objects.length === 0
         ) {
-          const page = pages[i];
-          const {
-            width: pdfWidth,
-            height: pdfHeight
-          } = page.getSize();
+          continue;
+        }
 
-          const viewport1 = await pdfDoc
-            .getPage(pageNum)
-            .then((p) => p.getViewport({ scale: 1 }));
+        const page = pages[i];
+        const { width: pdfWidth, height: pdfHeight } =
+          page.getSize();
 
-          const scaledViewport = await pdfDoc
-            .getPage(pageNum)
-            .then((p) => p.getViewport({ scale: scale }));
+        const pdfJsPage = await pdfDoc.getPage(pageNum);
+        const viewport = pdfJsPage.getViewport({ scale });
 
-          const fabricToPdfScale =
-            viewport1.width / scaledViewport.width;
+        // Separate objects that must be rasterized from objects
+        // that can safely be drawn as native PDF shapes.
+        const isTextObject = (obj) => {
+          const type = String(obj.type || "").toLowerCase();
 
-          const vectorObjects = pageData.objects.filter((obj) => {
-            const t = String(obj.type || "").toLowerCase();
+          return (
+            type === "i-text" ||
+            type === "text" ||
+            type === "itext" ||
+            type === "textbox"
+          );
+        };
 
-            return (
-              t !== "path" &&
-              !obj.isTextOverlay &&
-              !obj.isEditCover
-            );
-          });
+        const rasterObjects = pageData.objects
+  .filter((obj) => {
+    const type = String(obj.type || "").toLowerCase();
 
-          const pathObjects = pageData.objects.filter((obj) => {
-            const t = String(obj.type || "").toLowerCase();
-            return t === "path";
-          });
+    return (
+      type === "path" ||
+      isTextObject(obj) ||
+      obj.isTextOverlay ||
+      obj.isEditCover ||
+      type === "image" ||
+      type === "fabricimage"
+    );
+  })
+  .flatMap((obj) => {
+    if (!obj.isEditedText || !obj.originalTextBounds) {
+      return [obj];
+    }
 
-          // 2. Export vector objects natively
-          for (const obj of vectorObjects) {
-            let actualLeft = obj.left;
-            let actualTop = obj.top;
+    const bounds = obj.originalTextBounds;
 
-            if (obj.originX === "center") {
-              actualLeft -=
-                (obj.width * obj.scaleX) / 2;
-            } else if (obj.originX === "right") {
-              actualLeft -= obj.width * obj.scaleX;
-            }
+    const coverObject = {
+      type: "rect",
+      version: pageData.version || "7.0.0",
+      left: bounds.left,
+      top: bounds.top,
+      width: bounds.width,
+      height: bounds.height,
+      originX: "left",
+      originY: "top",
+      scaleX: 1,
+      scaleY: 1,
+      fill: obj.coverColor || "#ffffff",
+      stroke: null,
+      selectable: false,
+      evented: false
+    };
 
-            if (obj.originY === "center") {
-              actualTop -=
-                (obj.height * obj.scaleY) / 2;
-            } else if (obj.originY === "bottom") {
-              actualTop -= obj.height * obj.scaleY;
-            }
+    return [coverObject, obj];
+  });
 
-            const objX = actualLeft * fabricToPdfScale;
-            const objHeight =
-              obj.height * obj.scaleY * fabricToPdfScale;
+        const vectorObjects = pageData.objects.filter((obj) => {
+          const type = String(obj.type || "").toLowerCase();
 
-            // pdf-lib's origin is bottom-left
-            const objY =
-              pdfHeight -
-              actualTop * fabricToPdfScale -
-              objHeight;
+          return (
+            !isTextObject(obj) &&
+            type !== "path" &&
+            type !== "image" &&
+            type !== "fabricimage" &&
+            !obj.isTextOverlay &&
+            !obj.isEditCover
+          );
+        });
 
-            const objType = String(obj.type || "").toLowerCase();
+        const fabricToPdfScale =
+          pdfWidth / viewport.width;
 
-            if (
-              objType === "i-text" ||
-              objType === "text" ||
-              objType === "itext" ||
-              objType === "textbox"
-            ) {
-              if (obj.isEditedText) {
-                const bounds = obj.originalTextBounds;
+        // Draw native vector shapes.
+        for (const obj of vectorObjects) {
+          const type = String(obj.type || "").toLowerCase();
 
-                if (bounds) {
-                  const bX =
-                    bounds.left * fabricToPdfScale;
+          const scaleX = obj.scaleX ?? 1;
+          const scaleY = obj.scaleY ?? 1;
+          const objectWidth = (obj.width || 0) * scaleX;
+          const objectHeight = (obj.height || 0) * scaleY;
 
-                  const bHeight =
-                    bounds.height * fabricToPdfScale;
+          let actualLeft = obj.left || 0;
+          let actualTop = obj.top || 0;
 
-                  const bY =
-                    pdfHeight -
-                    bounds.top * fabricToPdfScale -
-                    bHeight;
-
-                  const bWidth =
-                    bounds.width * fabricToPdfScale;
-
-                  const cRgb = obj.coverColor
-                    ? obj.coverColor.startsWith("rgb")
-                      ? (function () {
-                          const m = obj.coverColor.match(
-                            /rgb\((\d+),\s*(\d+),\s*(\d+)\)/
-                          );
-
-                          return m
-                            ? {
-                                r: parseInt(m[1]) / 255,
-                                g: parseInt(m[2]) / 255,
-                                b: parseInt(m[3]) / 255
-                              }
-                            : { r: 1, g: 1, b: 1 };
-                        })()
-                      : hexToRgb(obj.coverColor)
-                    : { r: 1, g: 1, b: 1 };
-
-                  page.drawRectangle({
-                    x: bX,
-                    y: bY,
-                    width: bWidth,
-                    height: bHeight,
-                    color: rgb(cRgb.r, cRgb.g, cRgb.b)
-                  });
-                }
-              }
-
-              const rgbColor = hexToRgb(obj.fill);
-
-              const isArabicChar =
-                /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
-
-              const runs = [];
-              let currentRun = "";
-              let currentIsArabic = false;
-              const textString = obj.text || "";
-
-              for (let j = 0; j < textString.length; j++) {
-                const char = textString[j];
-                const isArabic = isArabicChar.test(char);
-
-                if (j === 0) {
-                  currentIsArabic = isArabic;
-                }
-
-                // Keep spaces and neutral punctuation attached to the current run to avoid excessive splitting
-                if (
-                  char === " " ||
-                  isArabic === currentIsArabic
-                ) {
-                  currentRun += char;
-                } else {
-                  runs.push({
-                    text: currentRun,
-                    isArabic: currentIsArabic
-                  });
-
-                  currentRun = char;
-                  currentIsArabic = isArabic;
-                }
-              }
-
-              if (currentRun) {
-                runs.push({
-                  text: currentRun,
-                  isArabic: currentIsArabic
-                });
-              }
-
-              let currentX = objX;
-
-              const yPos =
-                pdfHeight -
-                actualTop * fabricToPdfScale -
-                obj.fontSize * obj.scaleY * fabricToPdfScale;
-
-              const fontSize =
-                obj.fontSize * obj.scaleY * fabricToPdfScale;
-
-              for (const run of runs) {
-                const textFont =
-                  run.isArabic && customFont
-                    ? customFont
-                    : helveticaFont;
-
-                page.drawText(run.text, {
-                  x: currentX,
-                  y: yPos,
-                  size: fontSize,
-                  color: rgb(
-                    rgbColor.r,
-                    rgbColor.g,
-                    rgbColor.b
-                  ),
-                  font: textFont
-                });
-
-                try {
-                  const runWidth =
-                    textFont.widthOfTextAtSize(
-                      run.text,
-                      fontSize
-                    );
-
-                  currentX += runWidth;
-                } catch (err) {
-                  console.warn(
-                    "Could not calculate width for run",
-                    run.text,
-                    err
-                  );
-                }
-              }
-            } else if (objType === "rect") {
-              const strokeRgb = obj.stroke
-                ? hexToRgb(obj.stroke)
-                : null;
-
-              const fillRgb =
-                obj.fill && obj.fill !== "transparent"
-                  ? hexToRgb(obj.fill)
-                  : null;
-
-              page.drawRectangle({
-                x: objX,
-                y: objY,
-                width:
-                  obj.width *
-                  obj.scaleX *
-                  fabricToPdfScale,
-                height:
-                  obj.height *
-                  obj.scaleY *
-                  fabricToPdfScale,
-                borderColor: strokeRgb
-                  ? rgb(
-                      strokeRgb.r,
-                      strokeRgb.g,
-                      strokeRgb.b
-                    )
-                  : undefined,
-                borderWidth:
-                  (obj.strokeWidth || 0) *
-                  fabricToPdfScale,
-                color: fillRgb
-                  ? rgb(
-                      fillRgb.r,
-                      fillRgb.g,
-                      fillRgb.b
-                    )
-                  : undefined,
-              });
-            } else if (
-              objType === "ellipse" ||
-              objType === "circle"
-            ) {
-              const strokeRgb = obj.stroke
-                ? hexToRgb(obj.stroke)
-                : null;
-
-              const fillRgb =
-                obj.fill && obj.fill !== "transparent"
-                  ? hexToRgb(obj.fill)
-                  : null;
-
-              const rx =
-                (obj.rx || obj.radius) *
-                obj.scaleX *
-                fabricToPdfScale;
-
-              const ry =
-                (obj.ry || obj.radius) *
-                obj.scaleY *
-                fabricToPdfScale;
-
-              page.drawEllipse({
-                x: objX + rx,
-                y: objY + ry,
-                xScale: rx,
-                yScale: ry,
-                borderColor: strokeRgb
-                  ? rgb(
-                      strokeRgb.r,
-                      strokeRgb.g,
-                      strokeRgb.b
-                    )
-                  : undefined,
-                borderWidth:
-                  (obj.strokeWidth || 0) *
-                  fabricToPdfScale,
-                color: fillRgb
-                  ? rgb(
-                      fillRgb.r,
-                      fillRgb.g,
-                      fillRgb.b
-                    )
-                  : undefined,
-              });
-            } else if (objType === "line") {
-              const strokeRgb = obj.stroke
-                ? hexToRgb(obj.stroke)
-                : null;
-
-              const objWidth =
-                obj.width * obj.scaleX * fabricToPdfScale;
-
-              const lineObjHeight =
-                obj.height * obj.scaleY * fabricToPdfScale;
-
-              let startX, startY, endX, endY;
-
-              // Fabric lines inside bounding box logic
-              if (obj.x1 <= obj.x2 && obj.y1 <= obj.y2) {
-                startX = objX;
-                startY = objY + lineObjHeight;
-                endX = objX + objWidth;
-                endY = objY;
-              } else if (
-                obj.x1 > obj.x2 &&
-                obj.y1 <= obj.y2
-              ) {
-                startX = objX + objWidth;
-                startY = objY + lineObjHeight;
-                endX = objX;
-                endY = objY;
-              } else if (
-                obj.x1 <= obj.x2 &&
-                obj.y1 > obj.y2
-              ) {
-                startX = objX;
-                startY = objY;
-                endX = objX + objWidth;
-                endY = objY + lineObjHeight;
-              } else {
-                startX = objX + objWidth;
-                startY = objY;
-                endX = objX;
-                endY = objY + lineObjHeight;
-              }
-
-              page.drawLine({
-                start: { x: startX, y: startY },
-                end: { x: endX, y: endY },
-                thickness:
-                  (obj.strokeWidth || 1) *
-                  fabricToPdfScale,
-                color: strokeRgb
-                  ? rgb(
-                      strokeRgb.r,
-                      strokeRgb.g,
-                      strokeRgb.b
-                    )
-                  : undefined,
-              });
-            } else if (
-              objType === "image" ||
-              objType === "fabricimage"
-            ) {
-              const imgSrc = obj.src;
-
-              if (imgSrc) {
-                let embeddedImage;
-
-                if (imgSrc.includes("image/png")) {
-                  embeddedImage =
-                    await pdfLibDoc.embedPng(imgSrc);
-                } else if (
-                  imgSrc.includes("image/jpeg") ||
-                  imgSrc.includes("image/jpg")
-                ) {
-                  embeddedImage =
-                    await pdfLibDoc.embedJpg(imgSrc);
-                }
-
-                if (embeddedImage) {
-                  page.drawImage(embeddedImage, {
-                    x: objX,
-                    y: objY,
-                    width:
-                      obj.width *
-                      obj.scaleX *
-                      fabricToPdfScale,
-                    height:
-                      obj.height *
-                      obj.scaleY *
-                      fabricToPdfScale,
-                  });
-                }
-              }
-            }
+          if (obj.originX === "center") {
+            actualLeft -= objectWidth / 2;
+          } else if (obj.originX === "right") {
+            actualLeft -= objectWidth;
           }
 
-          // 3. Rasterize and export paths as a perfectly aligned transparent PNG
-          if (pathObjects.length > 0) {
-            const tempCanvasEl =
-              document.createElement("canvas");
+          if (obj.originY === "center") {
+            actualTop -= objectHeight / 2;
+          } else if (obj.originY === "bottom") {
+            actualTop -= objectHeight;
+          }
 
-            tempCanvasEl.width = scaledViewport.width;
-            tempCanvasEl.height = scaledViewport.height;
+          const x = actualLeft * fabricToPdfScale;
+          const y =
+            pdfHeight -
+            actualTop * fabricToPdfScale -
+            objectHeight * fabricToPdfScale;
 
-            const tempCanvas = new fabric.StaticCanvas(
-              tempCanvasEl,
-              {
-                width: scaledViewport.width,
-                height: scaledViewport.height,
-              }
-            );
+          const stroke = obj.stroke
+            ? hexToRgb(obj.stroke)
+            : null;
 
-            const pathOnlyJson = {
+          const fill =
+            obj.fill && obj.fill !== "transparent"
+              ? hexToRgb(obj.fill)
+              : null;
+
+          if (type === "rect") {
+            page.drawRectangle({
+              x,
+              y,
+              width: objectWidth * fabricToPdfScale,
+              height: objectHeight * fabricToPdfScale,
+              borderColor: stroke
+                ? rgb(stroke.r, stroke.g, stroke.b)
+                : undefined,
+              borderWidth:
+                (obj.strokeWidth || 0) * fabricToPdfScale,
+              color: fill
+                ? rgb(fill.r, fill.g, fill.b)
+                : undefined
+            });
+          } else if (type === "ellipse" || type === "circle") {
+            const rx =
+              (obj.rx || obj.radius || 0) *
+              scaleX *
+              fabricToPdfScale;
+
+            const ry =
+              (obj.ry || obj.radius || 0) *
+              scaleY *
+              fabricToPdfScale;
+
+            page.drawEllipse({
+              x: x + rx,
+              y: y + ry,
+              xScale: rx,
+              yScale: ry,
+              borderColor: stroke
+                ? rgb(stroke.r, stroke.g, stroke.b)
+                : undefined,
+              borderWidth:
+                (obj.strokeWidth || 0) * fabricToPdfScale,
+              color: fill
+                ? rgb(fill.r, fill.g, fill.b)
+                : undefined
+            });
+          } else if (type === "line") {
+            const width = objectWidth * fabricToPdfScale;
+            const height = objectHeight * fabricToPdfScale;
+
+            let startX;
+            let startY;
+            let endX;
+            let endY;
+
+            if (obj.x1 <= obj.x2 && obj.y1 <= obj.y2) {
+              startX = x;
+              startY = y + height;
+              endX = x + width;
+              endY = y;
+            } else if (obj.x1 > obj.x2 && obj.y1 <= obj.y2) {
+              startX = x + width;
+              startY = y + height;
+              endX = x;
+              endY = y;
+            } else if (obj.x1 <= obj.x2 && obj.y1 > obj.y2) {
+              startX = x;
+              startY = y;
+              endX = x + width;
+              endY = y + height;
+            } else {
+              startX = x + width;
+              startY = y;
+              endX = x;
+              endY = y + height;
+            }
+
+            page.drawLine({
+              start: { x: startX, y: startY },
+              end: { x: endX, y: endY },
+              thickness:
+                (obj.strokeWidth || 1) * fabricToPdfScale,
+              color: stroke
+                ? rgb(stroke.r, stroke.g, stroke.b)
+                : rgb(0, 0, 0)
+            });
+          }
+        }
+
+        // Rasterize text, paths, images and edit covers together.
+        // This preserves browser text shaping, Arabic RTL and Unicode.
+        if (rasterObjects.length > 0) {
+          const tempCanvasEl = document.createElement("canvas");
+
+          tempCanvasEl.width = Math.ceil(viewport.width);
+          tempCanvasEl.height = Math.ceil(viewport.height);
+
+          const tempCanvas = new fabric.StaticCanvas(
+            tempCanvasEl,
+            {
+              width: viewport.width,
+              height: viewport.height,
+              backgroundColor: "transparent",
+              renderOnAddRemove: false
+            }
+          );
+
+          try {
+            await tempCanvas.loadFromJSON({
               version: pageData.version || "7.0.0",
-              objects: pathObjects,
-            };
+              objects: rasterObjects
+            });
 
-            await tempCanvas.loadFromJSON(pathOnlyJson);
             tempCanvas.renderAll();
 
             const pngDataUrl = tempCanvas.toDataURL({
@@ -983,17 +786,16 @@ const PdfEditor = ({ file, onCancel }) => {
               multiplier: 1
             });
 
-            tempCanvas.dispose();
-
-            const pngImage =
-              await pdfLibDoc.embedPng(pngDataUrl);
+            const pngImage = await pdfLibDoc.embedPng(pngDataUrl);
 
             page.drawImage(pngImage, {
               x: 0,
               y: 0,
               width: pdfWidth,
-              height: pdfHeight,
+              height: pdfHeight
             });
+          } finally {
+            tempCanvas.dispose();
           }
         }
       }
@@ -1014,49 +816,48 @@ const PdfEditor = ({ file, onCancel }) => {
       setDownloadUrl(url);
       setMessage(t("editor.exportedSyncing"));
 
-      // Sync with backend
-      {
-        const formData = new FormData();
-        formData.append(
-          "file",
-          blob,
-          "edited_document.pdf"
+      // Sync with backend.
+      const formData = new FormData();
+
+      formData.append(
+        "file",
+        blob,
+        "edited_document.pdf"
+      );
+
+      try {
+        const response = await apiFetch(
+          `${API_BASE}/save_edited_pdf.php`,
+          {
+            method: "POST",
+            headers: {},
+            body: formData
+          }
         );
 
-        try {
-          const response = await apiFetch(
-            `${API_BASE}/save_edited_pdf.php`,
-            {
-              method: "POST",
-              headers: {},
-              body: formData
-            }
+        const data = await response.json();
+
+        if (response.status === 401) {
+          setMessage(t("editor.exportedLogin"));
+        } else if (data.success) {
+          setMessage(t("editor.saved"));
+        } else {
+          setError(
+            t("editor.saveFailed", {
+              error: te(data)
+            })
           );
-
-          const data = await response.json();
-
-          if (response.status === 401) {
-            setMessage(t("editor.exportedLogin"));
-          } else if (data.success) {
-            setMessage(t("editor.saved"));
-          } else {
-            setError(
-              t("editor.saveFailed", {
-                error: te(data)
-              })
-            );
-          }
-        } catch (uploadErr) {
-          console.error("Upload error:", uploadErr);
-          setError(t("editor.syncFailed"));
         }
+      } catch (uploadErr) {
+        console.error("Upload error:", uploadErr);
+        setError(t("editor.syncFailed"));
       }
     } catch (err) {
-      console.error(err);
+      console.error("PDF Export Error:", err);
 
       setError(
         t("editor.exportFailed", {
-          error: err.message
+          error: err.message || String(err)
         })
       );
     } finally {
@@ -1173,7 +974,7 @@ const PdfEditor = ({ file, onCancel }) => {
             disabled={processing || !isEditorReady}
             value={fontSize}
             onChange={(e) =>
-              setFontSize(parseInt(e.target.value))
+              setFontSize(parseInt(e.target.value, 10) || 1)
             }
             style={{ width: "64px" }}
             title={t("editor.fontSize")}
@@ -1195,7 +996,7 @@ const PdfEditor = ({ file, onCancel }) => {
             disabled={processing || !isEditorReady}
             value={strokeWidth}
             onChange={(e) =>
-              setStrokeWidth(parseInt(e.target.value))
+              setStrokeWidth(parseInt(e.target.value, 10) || 1)
             }
             style={{ width: "56px" }}
             title={t("editor.strokeWidth")}
