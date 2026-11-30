@@ -424,6 +424,7 @@ const es = {
 
   'editor.loading': 'Cargando el PDF...',
   'editor.loadFailed': 'No se pudo cargar el PDF: {error}',
+  'editor.invalidPdf': 'No se pudo cargar el PDF. El archivo está dañado o no es válido.',
   'editor.couldNotLoad': 'No se pudo cargar el PDF.',
   'editor.renderFailed': 'No se pudo renderizar la página.',
   'editor.exporting': 'Exportando el PDF...',

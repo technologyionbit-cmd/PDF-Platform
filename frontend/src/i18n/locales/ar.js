@@ -430,6 +430,7 @@ const ar = {
   'editor.loading': 'جارٍ تحميل ملف PDF...',
   'editor.loadFailed': 'تعذّر تحميل ملف PDF: {error}',
   'editor.couldNotLoad': 'تعذّر تحميل ملف PDF.',
+  'editor.invalidPdf': 'تعذّر تحميل ملف PDF. الملف تالف أو غير صالح.',
   'editor.renderFailed': 'تعذّر عرض الصفحة.',
   'editor.exporting': 'جارٍ تصدير ملف PDF...',
   'editor.exportedSyncing': 'تم تصدير ملف PDF بنجاح! جارٍ المزامنة مع ملفاتي...',

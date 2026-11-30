@@ -423,6 +423,7 @@ const fr = {
 
   'editor.loading': 'Chargement du PDF...',
   'editor.loadFailed': 'Échec du chargement du PDF : {error}',
+  'editor.invalidPdf': 'Impossible de charger le PDF. Le fichier est corrompu ou invalide.',
   'editor.couldNotLoad': 'Impossible de charger le PDF.',
   'editor.renderFailed': 'Échec du rendu de la page.',
   'editor.exporting': 'Exportation du PDF...',

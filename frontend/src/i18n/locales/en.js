@@ -394,6 +394,7 @@ const en = {
   // Editors
   'editor.loading': 'Loading PDF...',
   'editor.loadFailed': 'Failed to load PDF: {error}',
+  'editor.invalidPdf': 'Failed to load PDF. The file is corrupted or invalid.',
   'editor.couldNotLoad': 'Could not load PDF.',
   'editor.renderFailed': 'Failed to render page.',
   'editor.exporting': 'Exporting PDF...',
