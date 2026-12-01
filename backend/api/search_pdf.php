@@ -102,8 +102,11 @@ try {
         throw new RuntimeException('The search term must not exceed 500 characters.');
     }
 
-    $normalizedSearchTerm = preg_replace('/\s+/u', ' ', $searchTerm);
-
+   $normalizedSearchTerm = preg_replace(
+    ['/[\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}\x{0640}]/u', '/\s+/u'],
+    ['', ' '],
+    $searchTerm
+);
     if ($normalizedSearchTerm === null || $normalizedSearchTerm === '') {
         throw new RuntimeException('Please enter a valid word or phrase to search for.');
     }
@@ -170,7 +173,11 @@ try {
         }
 
         // Collapse normal whitespace only, preserving punctuation for exact matching.
-        $normalizedPageText = preg_replace('/\s+/u', ' ', $pageText);
+        $normalizedPageText = preg_replace(
+    ['/[\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}\x{0640}]/u', '/\s+/u'],
+    ['', ' '],
+    $pageText
+);
 
         if ($normalizedPageText === null) {
             throw new RuntimeException("Text from page {$pageNumber} could not be processed.");

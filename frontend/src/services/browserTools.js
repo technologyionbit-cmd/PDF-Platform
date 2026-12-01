@@ -128,7 +128,11 @@ export async function pdfToText(file, { signal, onProgress } = {}) {
   }
 }
 
-const norm = (s) => s.normalize('NFKC').replace(/\s+/g, ' ').toLocaleLowerCase();
+const norm = (s) => String(s ?? '')
+  .normalize('NFKC')
+  .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+  .replace(/\s+/g, ' ')
+  .toLocaleLowerCase();
 
 /** Case-insensitive search of the text layer; same response shape as api/search_pdf.php. */
 export async function searchPdf(file, term, { signal, onProgress } = {}) {
