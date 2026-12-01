@@ -27,7 +27,7 @@ function fh_mail_transport(): string
         error_log('[fileaholic] MAIL_TRANSPORT=log is not allowed in production; mail disabled.');
         return 'disabled';
     }
-    return in_array($transport, ['smtp', 'log', 'disabled'], true) ? $transport : 'disabled';
+    return in_array($transport, ['brevo', 'smtp', 'log', 'disabled'], true) ? $transport : 'disabled';
 }
 
 function fh_app_name(): string
@@ -35,12 +35,85 @@ function fh_app_name(): string
     return (string)fh_env('APP_NAME', 'Fileaholic');
 }
 
+function fh_send_brevo_mail(
+    string $toEmail,
+    string $toName,
+    string $subject,
+    string $html,
+    string $text
+): bool {
+    $apiKey = (string) fh_env('BREVO_API_KEY', '');
+
+    if ($apiKey === '') {
+        error_log('[fileaholic] BREVO_API_KEY is missing.');
+        return false;
+    }
+
+    $payload = [
+        'sender' => [
+            'email' => (string) fh_env('SMTP_FROM_EMAIL', ''),
+            'name' => (string) fh_env('SMTP_FROM_NAME', fh_app_name())
+        ],
+        'to' => [
+            ['email' => $toEmail, 'name' => $toName]
+        ],
+        'subject' => $subject,
+        'htmlContent' => $html,
+        'textContent' => $text
+    ];
+
+    try {
+        $curl = curl_init('https://api.brevo.com/v3/smtp/email');
+
+        if ($curl === false) {
+            return false;
+        }
+
+        curl_setopt_array($curl, [
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => [
+                'api-key: ' . $apiKey,
+                'Content-Type: application/json',
+                'Accept: application/json'
+            ],
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 15
+        ]);
+
+        $response = curl_exec($curl);
+        $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $error = curl_error($curl);
+        curl_close($curl);
+
+        if ($response !== false && $status === 201) {
+            return true;
+        }
+
+        error_log('[fileaholic] Brevo API failed. HTTP ' . $status . ': ' . $error);
+        return false;
+
+    } catch (Throwable $e) {
+        error_log('[fileaholic] Brevo API error: ' . $e->getMessage());
+        return false;
+    }
+}
+
 /** Send a message. Returns true when it was handed to the transport. Never throws. */
 function fh_send_mail(string $toEmail, string $toName, string $subject, string $html, string $text, string $lang = FH_DEFAULT_LANGUAGE): bool
 {
     $lang = fh_valid_language($lang) ?? FH_DEFAULT_LANGUAGE;
     $transport = fh_mail_transport();
-
+     if ($transport === 'brevo') {
+    return fh_send_brevo_mail(
+        $toEmail,
+        $toName,
+        $subject,
+        $html,
+        $text
+    );
+}
     if ($transport === 'disabled') {
         error_log('[fileaholic] mail disabled; message to ' . $toEmail . ' not sent: ' . $subject);
         return false;
