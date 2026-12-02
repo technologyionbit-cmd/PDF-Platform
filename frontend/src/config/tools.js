@@ -1,30 +1,32 @@
 /*
- * Fileaholic tool registry – the single source of truth for every tool in the UI
- * (home page, tool gallery, navigation, tool pages, dashboard history).
+- Fileaholic tool registry – the single source of truth for every tool in the UI
+- (home page, tool gallery, navigation, tool pages, dashboard history).
  *
- * Each tool:
- *   id          route slug: /tools/<id>
- *   jobSlug     slug the backend records in processing history (tools.slug)
- *   name, short (card text), description (tool page)
- *   category    see CATEGORIES
- *   endpoint    backend/api/<endpoint> (POST multipart)
- *   engine      'standard'    – runs with the bundled PHP libraries
- *               'ghostscript' – needs Ghostscript on the server
- *               'convertapi'  – needs CONVERT_API_SECRET (external conversion service)
- *               'browser'     – processed in the browser
- *   mode        'process' (upload → result file), 'search' (results view),
- *               'editor' (in-browser editor), 'text-editor' (Edit PDF Text)
- *   inputs      file slots: { id, field, kind, multiple, min, reorder, label }
- *   options     key of the settings panel (components/tools/options) or null
- *   defaults    initial option values
- *   validate    (ctx) => error string | null   ctx = { files, options, info }
- *   append      (formData, ctx) => void         adds non-file fields
- *   output      label of the result type
+- Each tool:
+-   id          route slug: /tools/<id>
+-   jobSlug     slug the backend records in processing history (tools.slug)
+-   name, short (card text), description (tool page)
+-   category    see CATEGORIES
+-   endpoint    backend/api/<endpoint> (POST multipart)
+-   engine      'standard'    – runs with the bundled PHP libraries
+-               'ghostscript' – needs Ghostscript on the server
+-               'convertapi'  – needs CONVERT_API_SECRET (external conversion service)
+-               'browser'     – processed in the browser
+-   mode        'process' (upload → result file), 'search' (results view),
+-               'editor' (in-browser editor), 'text-editor' (Edit PDF Text)
+-   inputs      file slots: { id, field, kind, multiple, min, reorder, label }
+-   options     key of the settings panel (components/tools/options) or null
+-   defaults    initial option values
+-   validate    (ctx) => error string | null   ctx = { files, options, info }
+-   append      (formData, ctx) => void         adds non-file fields
+-   output      label of the result type
  *
- * Field names, endpoints and accepted values match the backend exactly; do not
- * add options the backend does not support.
+- Field names, endpoints and accepted values match the backend exactly; do not
+- add options the backend does not support.
  */
 import { parsePageList, parsePageOrder } from '../utils/pages';
+
+export const MAX_SEARCH_LENGTH = 200;
 
 export const CATEGORIES = [
   { id: 'organize', name: 'Organize PDF', blurb: 'Combine, split and arrange pages.' },
@@ -390,7 +392,11 @@ export const TOOLS = [
     action: 'Search PDF', processing: 'Searching your PDF',
     validate: ({ files, options }) => {
       if ((files.file || []).length !== 1) return 'Please select exactly 1 PDF file to search.';
-      if (!String(options.term || '').trim()) return 'Please enter a word or phrase to search for.';
+      const term = String(options.term || '').trim();
+      if (!term) return 'Please enter a word or phrase to search for.';
+      if ([...term].length > MAX_SEARCH_LENGTH) {
+        return `Search term must be ${MAX_SEARCH_LENGTH} characters or fewer.`;
+      }
       return null;
     },
     append: (fd, { options }) => fd.append('search_term', options.term),

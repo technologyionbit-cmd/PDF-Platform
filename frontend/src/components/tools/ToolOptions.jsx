@@ -1,10 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 /*
- * Tool-specific settings panels. Every control maps to a field the backend
- * actually accepts (see config/tools.js); nothing here is decorative.
+- Tool-specific settings panels. Every control maps to a field the backend
+- actually accepts (see config/tools.js); nothing here is decorative.
  *
- * RTL note: signature and page-number positions describe physical places on the
- * PDF page, so those pickers are pinned to dir="ltr" (left stays left in Arabic).
+- RTL note: signature and page-number positions describe physical places on the
+- PDF page, so those pickers are pinned to dir="ltr" (left stays left in Arabic).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from '../common/Icon';
@@ -13,6 +13,7 @@ import PageThumb from './PageThumb';
 import useObjectUrl from '../../hooks/useObjectUrl';
 import { formatPageList, parsePageList, parsePageOrder } from '../../utils/pages';
 import { formatNumber } from '../../utils/format';
+import { MAX_SEARCH_LENGTH } from '../../config/tools';
 import { LANGUAGES, useI18n, useT } from '../../i18n';
 
 function NumberInput({ id, value, onChange, min = 1, max, disabled, describedBy }) {
@@ -393,11 +394,30 @@ function MetadataOptions({ options, set, info, disabled }) {
 
 // ------------------------------------------------------------------ Search
 function SearchOptions({ options, set, disabled }) {
-  const t = useT();
+  const { t, tm } = useI18n();
   const id = useId();
+  const term = String(options.term || '');
+  const trimmedLen = [...term.trim()].length;
+  const tooLong = trimmedLen > MAX_SEARCH_LENGTH;
+
   return (
-    <Field label={t('opt.search.label')} htmlFor={id} hint={t('opt.search.hint')}>
-      <input id={id} className="input" type="search" dir="auto" value={options.term} maxLength={500} placeholder={t('opt.search.placeholder')} onChange={(e) => set('term', e.target.value)} disabled={disabled} />
+    <Field
+      label={t('opt.search.label')}
+      htmlFor={id}
+      hint={t('opt.search.hint')}
+      error={tooLong ? tm(`Search term must be ${MAX_SEARCH_LENGTH} characters or fewer.`) : ''}
+    >
+      <input
+        id={id}
+        className="input"
+        type="search"
+        dir="auto"
+        value={options.term}
+        maxLength={MAX_SEARCH_LENGTH}
+        placeholder={t('opt.search.placeholder')}
+        onChange={(e) => set('term', e.target.value)}
+        disabled={disabled}
+      />
     </Field>
   );
 }

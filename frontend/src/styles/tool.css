@@ -1,3 +1,4 @@
+
 /* Tool pages: hero, upload, file list, settings, processing, results, editors. */
 
 /* ---------------------------------------------------------------- Hero */
@@ -295,7 +296,70 @@
 .search-pos { font-variant-numeric: tabular-nums; font-weight: var(--fh-weight-semibold); min-width: 52px; text-align: center; }
 .search-viewer { border: 1px solid var(--fh-color-border); border-radius: var(--fh-radius-lg); overflow: hidden; background: var(--fh-color-surface); }
 .search-viewer-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--fh-color-border); font-weight: var(--fh-weight-semibold); font-size: var(--fh-text-small); }
+
 .search-viewer iframe { display: block; width: 100%; height: min(75vh, 720px); border: 0; background: #fff; }
+
+/* Search PDF viewer with text highlighting */
+.search-pdf-page {
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+  padding: 20px;
+  background: var(--fh-color-surface-sunken);
+  max-height: 75vh;
+}
+
+.search-pdf-page-inner {
+  position: relative;
+  flex: 0 0 auto;
+  background: #fff;
+  box-shadow: var(--fh-shadow-lg);
+}
+
+.search-pdf-page-inner canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.search-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  transform-origin: 0 0;
+  pointer-events: none;
+  color: transparent;
+}
+
+.search-text-layer span {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  color: transparent;
+  cursor: text;
+}
+
+.search-highlight-overlay {
+  position: absolute;
+  z-index: 5;
+  background: rgba(255, 230, 0, 0.4);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.search-text-highlight {
+  background: rgba(255, 220, 0, 0.55);
+  color: transparent;
+  border-radius: 2px;
+}
+
+@media (max-width: 600px) {
+  .search-pdf-page {
+    padding: 8px;
+  }
+}
+
 .search-results .result-actions { justify-content: flex-start; }
 
 /* ---------------------------------------------------------------- Related */

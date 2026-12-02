@@ -7,6 +7,48 @@ import { formatNumber } from '../../utils/format';
 import { loadPdfLib, acquirePdf, pdfOp } from '../../services/pdf';
 
 /**
+ * Normalize a single string while tracking each normalized character's
+ * start and end offsets in the original source string.
+ */
+function normalizeStringWithOffsets(source) {
+  let normalized = '';
+  const offsets = [];
+
+  for (let offset = 0; offset < source.length;) {
+    const codePoint = source.codePointAt(offset);
+    const character = String.fromCodePoint(codePoint);
+    const start = offset;
+    const end = offset + character.length;
+
+    const output = character
+      .normalize('NFKC')
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+      .replace(/[أإآا]/g, 'ا')
+      .replace(/[ىي]/g, 'ي')
+      .replace(/[ةه]/g, 'ه')
+      .toLocaleLowerCase();
+
+    for (const part of output) {
+      if (/\s/.test(part)) {
+        if (!normalized || normalized.endsWith(' ')) continue;
+        normalized += ' ';
+        offsets.push({ start, end });
+        continue;
+      }
+
+      normalized += part;
+      for (let i = 0; i < part.length; i++) {
+        offsets.push({ start, end });
+      }
+    }
+
+    offset = end;
+  }
+
+  return { normalized, offsets };
+}
+
+/**
  * Render a PDF page with searchable text highlighting.
  * Uses the application's shared PDF.js worker.
  */
@@ -189,7 +231,10 @@ function applyHighlightsFromItems(
     .querySelectorAll('.search-highlight-overlay')
     .forEach((el) => el.remove());
 
-  const query = (searchTerm || '').trim().toLowerCase();
+  const query = normalizeStringWithOffsets(
+    String(searchTerm || '').trim()
+  ).normalized.trim();
+
   if (!query) {
     console.warn('PDF highlighting: no search term available', matches);
     return;
@@ -203,21 +248,30 @@ function applyHighlightsFromItems(
     if (!item || typeof item.str !== 'string' || !item.str) continue;
 
     const str = item.str;
-    const lowerStr = str.toLowerCase();
+    const { normalized: normStr, offsets } = normalizeStringWithOffsets(str);
     let searchFrom = 0;
 
     const tx = pdfjs.Util.transform(viewport.transform, item.transform);
-    const fontHeight = Math.hypot(tx[2], tx[3]) || item.height * viewport.scale || 14;
+    const fontHeight =
+      Math.hypot(tx[2], tx[3]) || item.height * viewport.scale || 14;
     const totalWidth = (item.width || 0) * viewport.scale;
     const baseX = tx[4];
     const baseY = tx[5];
 
-    while (searchFrom < lowerStr.length) {
-      const idx = lowerStr.indexOf(query, searchFrom);
+    while (searchFrom < normStr.length) {
+      const idx = normStr.indexOf(query, searchFrom);
       if (idx === -1) break;
 
-      const startRatio = str.length > 0 ? idx / str.length : 0;
-      const matchRatio = str.length > 0 ? query.length / str.length : 1;
+      const startOffset = offsets[idx]?.start ?? 0;
+      const endOffset =
+        offsets[Math.min(idx + query.length - 1, offsets.length - 1)]?.end ??
+        str.length;
+
+      const startRatio = str.length > 0 ? startOffset / str.length : 0;
+      const matchRatio =
+        str.length > 0
+          ? Math.max((endOffset - startOffset) / str.length, 0)
+          : 1;
 
       const left = baseX + totalWidth * startRatio;
       const width = Math.max(totalWidth * matchRatio, 8);
