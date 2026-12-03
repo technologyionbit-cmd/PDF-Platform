@@ -40,6 +40,24 @@ RUN cd /opt/fileaholic/backend \
 COPY backend/ /opt/fileaholic/backend/
 COPY --from=frontend-build /app/frontend/dist/ /tmp/frontend-dist/
 
+# Private storage (backend/lib/storage.php). .dockerignore keeps backend/storage
+# out of the image, so create the default tree (STORAGE_PATH unset) here, owned
+# by the Apache/PHP user. 0770: owner and group only, never world-writable.
+RUN install -d -o www-data -g www-data -m 0770 \
+        /opt/fileaholic/backend/storage \
+        /opt/fileaholic/backend/storage/files \
+        /opt/fileaholic/backend/storage/tmp \
+        /opt/fileaholic/backend/storage/logs \
+        /opt/fileaholic/backend/storage/cache \
+        /opt/fileaholic/backend/storage/locks
+
+# At start-up, also prepare a STORAGE_PATH set at run time (hosting dashboard or
+# a mounted disk), then run the PHP image's normal entrypoint. sed strips CRLF
+# in case the script was checked out with Windows line endings.
+COPY docker/storage-entrypoint.sh /usr/local/bin/fileaholic-storage-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/fileaholic-storage-entrypoint \
+    && chmod 0755 /usr/local/bin/fileaholic-storage-entrypoint
+
 RUN printf '%s\n' \
     'ServerName localhost' \
     'Alias /api/ /opt/fileaholic/backend/api/' \
@@ -61,3 +79,7 @@ RUN printf '%s\n' \
     && a2enconf fileaholic
 
 EXPOSE 80
+
+# Setting ENTRYPOINT clears the base image's CMD, so it is declared again.
+ENTRYPOINT ["fileaholic-storage-entrypoint"]
+CMD ["apache2-foreground"]
