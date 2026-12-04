@@ -204,6 +204,7 @@ const en = {
   'upload.pdf.chooseMany': 'Choose PDF files',
   'upload.pdf.addMore': 'Add more PDF files',
   'upload.pdf.reject': { one: '{names} is not a PDF file. Please choose PDF files.', other: '{names} are not PDF files. Please choose PDF files.' },
+  'upload.pdf.onlyOne': 'Please select only one PDF file.',
   'upload.image.dropOne': 'Drop your JPG or PNG image here',
   'upload.image.dropMany': 'Drop JPG or PNG images here',
   'upload.image.chooseOne': 'Choose JPG or PNG image',

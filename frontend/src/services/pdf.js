@@ -218,8 +218,11 @@ export function pdfOp(promise, what = 'operation') {
 }
 
 /**
- * { pageCount, metadata: {title, author, subject, keywords}, encrypted, error }.
+ * { pageCount, metadata: {title, author, subject, keywords}, encrypted, ownerPasswordProtected, error, timedOut }.
  * Never throws: unreadable or password-protected files return { pageCount: 0, … }.
+ * encrypted: a password is needed to open the file. ownerPasswordProtected: the file opens
+ * without a password but is still encrypted (owner / permissions password).
+ * timedOut is true when reading took too long (the file may still be valid).
  */
 export function getPdfInfo(file) {
   if (!infos.has(file)) {
@@ -227,17 +230,20 @@ export function getPdfInfo(file) {
       try {
         return await withDocument(file, async (doc) => {
           let metadata = {};
+          let ownerPasswordProtected = false;
           try {
             const meta = await pdfOp(doc.getMetadata(), 'metadata');
             const i = meta?.info || {};
             metadata = { title: i.Title || '', author: i.Author || '', subject: i.Subject || '', keywords: i.Keywords || '' };
+            ownerPasswordProtected = Boolean(i.EncryptFilterName);
           } catch (e) { if (e instanceof PdfTimeoutError) throw e; /* metadata is optional */ }
-          return { pageCount: doc.numPages, metadata, encrypted: false };
+          return { pageCount: doc.numPages, metadata, encrypted: false, ownerPasswordProtected };
         });
       } catch (err) {
-        if (err instanceof PdfTimeoutError) infos.delete(file); // let a later call try again
+        const timedOut = err instanceof PdfTimeoutError;
+        if (timedOut) infos.delete(file); // let a later call try again
         const encrypted = err?.name === 'PasswordException';
-        return { pageCount: 0, metadata: {}, encrypted, error: encrypted ? 'This PDF is password-protected.' : 'This file could not be read as a PDF in the browser.' };
+        return { pageCount: 0, metadata: {}, encrypted, ownerPasswordProtected: false, timedOut, error: encrypted ? 'This PDF is password-protected.' : 'This file could not be read as a PDF in the browser.' };
       }
     })();
     infos.set(file, p);

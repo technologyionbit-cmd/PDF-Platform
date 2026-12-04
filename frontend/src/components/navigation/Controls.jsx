@@ -137,10 +137,13 @@ export function LanguageMenu() {
 /**
  * Shown when a logged-in user's language choice could not be saved to the account. The
  * interface already uses the new language on this device; nothing claims it was saved.
+ * A fast failure can arrive while the chosen language is still loading: wait for it, so the
+ * notice never appears in the previous language (unless that language failed to load).
  */
 export function LanguageSaveNotice() {
-  const { t, saveState, retrySave, dismissSave } = useI18n();
+  const { t, lang, requested, failed, saveState, retrySave, dismissSave } = useI18n();
   if (saveState !== 'failed') return null;
+  if (lang !== requested && !failed) return null;
   return (
     <div className="container lang-save-notice" data-testid="lang-save-failed">
       <Alert

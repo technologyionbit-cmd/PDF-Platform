@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "localhost",
       port: 5173,
+      // Never fall back to another port: the API only trusts the configured dev origin
+      // (CORS_ALLOWED_ORIGINS), so a silent move to e.g. :5174 makes every POST fail with 403.
+      strictPort: true,
       proxy,
     },
     // `npm run preview` serves the production build with the same security headers as the

@@ -23,7 +23,43 @@ if (!$user) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
+// PDF to Excel converts exactly one PDF. Count every uploaded file in the request (any field
+// name, array or not) so extra files are refused before any validation work or job creation.
+$submittedFileCount = 0;
+foreach ($_FILES as $fileEntry) {
+    $uploadErrors = $fileEntry['error'] ?? UPLOAD_ERR_NO_FILE;
+    if (!is_array($uploadErrors)) {
+        $uploadErrors = [$uploadErrors];
+    }
+    array_walk_recursive($uploadErrors, static function ($uploadError) use (&$submittedFileCount) {
+        if ((int)$uploadError !== UPLOAD_ERR_NO_FILE) {
+            $submittedFileCount++;
+        }
+    });
+}
+if ($submittedFileCount > 1) {
+    fh_api_error('upload_count', [], 400, 'Please select only one PDF file.');
+}
+
+// Size, PDF signature, structure and page count (shared upload validation).
 fh_validate_uploads(['file' => 'pdf']);
+
+if (!isset($_FILES['file']) || is_array($_FILES['file']['name'])
+    || (int)$_FILES['file']['error'] === UPLOAD_ERR_NO_FILE) {
+    fh_api_error('upload_count', [], 400, 'Please upload exactly one PDF file.');
+}
+
+// The shared validation accepts encrypted PDFs (the Unlock tool needs them); this tool cannot
+// convert them, so refuse here instead of sending them to the conversion service.
+try {
+    $pdfSummary = FhPdfStructure::inspectFile($_FILES['file']['tmp_name']);
+} catch (FhPdfException $e) {
+    fh_api_error('pdf_damaged');
+}
+if ($pdfSummary['encrypted']) {
+    fh_api_error('pdf_encrypted');
+}
+
 // Refuse before a job is created when ConvertAPI is not configured (no failed job, no notification).
 if (!fh_convertapi_configured()) {
     fh_api_error('engine_not_configured', ['engine' => 'convertapi']);

@@ -39,6 +39,18 @@ const pdf1 = (label = 'PDF file') => [{ id: 'file', field: 'file', kind: 'pdf', 
 
 const requireOnePdf = (message) => ({ files }) => ((files.file || []).length !== 1 ? message : null);
 
+/**
+ * PDF to Excel: why a file cannot be converted, or null. `info` is getPdfInfo()'s result ({} while
+ * unknown). English messages match the backend's and are translated through the msg: entries.
+ * A pdf.js timeout is not proof of a bad file, so that case is left to the server.
+ */
+function pdfToExcelFileProblem(file, info) {
+  if (file.size === 0) return 'The uploaded file is empty.';
+  if (info.encrypted || info.ownerPasswordProtected) return 'This PDF is password-protected. Please unlock it first.';
+  if (info.error && !info.timedOut) return 'The PDF could not be read. It may be damaged, encrypted or use unsupported features.';
+  return null;
+}
+
 export const TOOLS = [
   // ---------------------------------------------------------------- Organize
   {
@@ -255,8 +267,24 @@ export const TOOLS = [
     short: 'Pull tables into a spreadsheet.',
     description: 'Extract the tables in a PDF into an editable Excel workbook (.xlsx).',
     endpoint: 'pdf_to_excel.php', engine: 'convertapi', mode: 'process', output: 'Excel (.xlsx)',
-    inputs: pdf1(), options: null, action: 'Convert to Excel', processing: 'Converting to Excel',
-    validate: requireOnePdf('Please select exactly 1 PDF file.'),
+    inputs: pdf1().map((slot) => ({
+      ...slot,
+      rejectExtra: true,
+      // Checked when the file is chosen, before it is added (UploadZone): bad files never reach the list.
+      screen: async (file) => {
+        if (file.size === 0) return pdfToExcelFileProblem(file, {});
+        const { getPdfInfo } = await import('../services/pdf');
+        return pdfToExcelFileProblem(file, await getPdfInfo(file));
+      },
+    })),
+    options: null, action: 'Convert to Excel', processing: 'Converting to Excel',
+    // Checked again before converting (covers every way a file can get here); the server validates again.
+    validate: ({ files, info }) => {
+      const list = files.file || [];
+      if (list.length > 1) return 'Please select only one PDF file.';
+      if (list.length !== 1) return 'Please select exactly 1 PDF file.';
+      return pdfToExcelFileProblem(list[0], info);
+    },
     keywords: 'xlsx spreadsheet table office',
   },
   {
