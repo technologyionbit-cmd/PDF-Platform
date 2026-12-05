@@ -395,21 +395,22 @@ export const TOOLS = [
     description: 'Add a JPG or PNG image to the end of a PDF as a new A4 page.',
     endpoint: 'image_to_pdf.php', engine: 'standard', mode: 'process', output: 'PDF',
     inputs: [
-      {
-        id: 'pdf', field: 'pdf_file', kind: 'pdf', multiple: false, min: 1, label: 'PDF file',
-        // Checked when the file is chosen, before it is added (UploadZone).
-        screen: async (file) => {
-          const { getPdfInfo } = await import('../services/pdf');
-          return addImagePdfPasswordProblem(await getPdfInfo(file));
-        },
-      },
+      // A password-protected PDF stays in its slot (marked in the file list) rather than being
+      // refused on selection: a refusal notice is cleared as soon as the image is added, and an
+      // empty slot could only produce the generic "select a PDF and an image" message.
+      { id: 'pdf', field: 'pdf_file', kind: 'pdf', multiple: false, min: 1, label: 'PDF file' },
       { id: 'image', field: 'image_file', kind: 'image', multiple: false, min: 1, label: 'Image' },
     ],
     options: null, action: 'Add image', processing: 'Adding your image',
-    // Checked again before processing (covers Replace and restored files); the server checks again.
+    // The password problem is reported first, whatever was chosen and in which order, so the run
+    // never falls back to the generic message for it; the server checks again.
     validate: ({ files, info }) => {
+      if ((files.pdf || []).length === 1) {
+        const passwordProblem = addImagePdfPasswordProblem(info);
+        if (passwordProblem) return passwordProblem;
+      }
       if ((files.pdf || []).length !== 1 || (files.image || []).length !== 1) return 'Please select exactly 1 PDF and 1 JPG, JPEG, or PNG image.';
-      return addImagePdfPasswordProblem(info);
+      return null;
     },
     keywords: 'picture photo insert append',
   },
