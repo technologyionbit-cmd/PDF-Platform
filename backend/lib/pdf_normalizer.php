@@ -90,6 +90,101 @@ final class FhPdfStructure
         ];
     }
 
+    /**
+     * The encryption dictionary's password-checking fields (strings as raw bytes), or null when
+     * the file is not encrypted. Used by Unlock PDF to check a password before any processing.
+     * Throws FhPdfException when the dictionary cannot be read.
+     *
+     * @return array{filter: string, v: int, r: int, length: int, p: int, o: string, u: string,
+     *               encrypt_metadata: bool, id: string}|null
+     */
+    public function encryption(): ?array
+    {
+        $entry = $this->dictGet($this->trailer, 'Encrypt');
+        if ($entry === null) {
+            return null;
+        }
+        [$dict, $src] = $this->resolveWithSource($entry, $this->trailer['src'] ?? null);
+        if ($dict === null || $dict['t'] !== 'dict') {
+            throw new FhPdfException('Unreadable encryption dictionary.');
+        }
+        $filter = $this->resolve($this->dictGet($dict, 'Filter'));
+        $encryptMetadata = $this->resolve($this->dictGet($dict, 'EncryptMetadata'));
+        $idEntry = $this->dictGet($this->trailer, 'ID');
+        [$ids, $idSrc] = $idEntry === null ? [null, null] : $this->resolveWithSource($idEntry, $this->trailer['src'] ?? null);
+        $firstId = ($ids !== null && $ids['t'] === 'array') ? ($ids['items'][0] ?? null) : null;
+        return [
+            'filter' => ($filter !== null && $filter['t'] === 'name') ? $filter['v'] : '',
+            'v' => $this->intValue($this->dictGet($dict, 'V')) ?? 0,
+            'r' => $this->intValue($this->dictGet($dict, 'R')) ?? 0,
+            'length' => $this->intValue($this->dictGet($dict, 'Length')) ?? 40,
+            'p' => $this->intValue($this->dictGet($dict, 'P')) ?? 0,
+            'o' => $this->stringBytes($this->dictGet($dict, 'O'), $src),
+            'u' => $this->stringBytes($this->dictGet($dict, 'U'), $src),
+            'encrypt_metadata' => !($encryptMetadata !== null && $encryptMetadata['t'] === 'bool' && $encryptMetadata['v'] === false),
+            'id' => $this->stringBytes($firstId, $idSrc),
+        ];
+    }
+
+    /** Follow one indirect reference, keeping the text the resulting node's offsets refer to. */
+    private function resolveWithSource(array $node, ?string $src): array
+    {
+        if ($node['t'] !== 'ref') {
+            return [$node, $src];
+        }
+        $object = $this->getObject($node['n']);
+        return $object === null ? [null, null] : [$object['node'], $object['src']];
+    }
+
+    /** Bytes of a literal or hex string node (empty for anything else). */
+    private function stringBytes(?array $node, ?string $src): string
+    {
+        if ($node === null) {
+            return '';
+        }
+        [$node, $src] = $this->resolveWithSource($node, $src);
+        if ($node === null || ($node['t'] !== 'str' && $node['t'] !== 'hex')) {
+            return '';
+        }
+        $text = $src !== null ? substr($src, $node['s'], $node['e'] - $node['s']) : $this->nodeText($node);
+        if ($node['t'] === 'hex') {
+            $hex = preg_replace('/[^0-9A-Fa-f]/', '', substr($text, 1, -1));
+            return (string)hex2bin(strlen($hex) % 2 ? $hex . '0' : $hex);
+        }
+        return self::unescapeLiteral(substr($text, 1, -1));
+    }
+
+    /** Literal string escapes (\n, \ddd, line continuations, ...) to bytes. */
+    private static function unescapeLiteral(string $body): string
+    {
+        $escapes = ['n' => "\n", 'r' => "\r", 't' => "\t", 'b' => "\x08", 'f' => "\f", '(' => '(', ')' => ')', '\\' => '\\'];
+        $out = '';
+        $length = strlen($body);
+        for ($i = 0; $i < $length; $i++) {
+            if ($body[$i] !== '\\' || $i + 1 >= $length) {
+                $out .= $body[$i];
+                continue;
+            }
+            $next = $body[++$i];
+            if (isset($escapes[$next])) {
+                $out .= $escapes[$next];
+            } elseif ($next >= '0' && $next <= '7') {
+                $octal = $next;
+                while (strlen($octal) < 3 && $i + 1 < $length && $body[$i + 1] >= '0' && $body[$i + 1] <= '7') {
+                    $octal .= $body[++$i];
+                }
+                $out .= chr(octdec($octal) & 0xFF);
+            } elseif ($next === "\r") {
+                if ($i + 1 < $length && $body[$i + 1] === "\n") {
+                    $i++;
+                }
+            } elseif ($next !== "\n") {
+                $out .= $next;
+            }
+        }
+        return $out;
+    }
+
     // ------------------------------------------------------------------
     // Lexing / parsing
     // ------------------------------------------------------------------

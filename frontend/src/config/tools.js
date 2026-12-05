@@ -59,6 +59,17 @@ function addImagePdfPasswordProblem(info) {
   return info.encrypted || info.ownerPasswordProtected ? 'This PDF is password-protected. Please unlock it first.' : null;
 }
 
+/**
+ * Unlock PDF: a PDF without any password protection has nothing to unlock. Only a successful
+ * read can prove that; while getPdfInfo() is pending ({}) or failed, the server decides.
+ */
+function unlockPdfNotEncryptedProblem(info) {
+  const readable = info.pageCount > 0;
+  return readable && !info.encrypted && !info.ownerPasswordProtected
+    ? 'This PDF is not password-protected, so there is nothing to unlock.'
+    : null;
+}
+
 export const TOOLS = [
   // ---------------------------------------------------------------- Organize
   {
@@ -467,10 +478,21 @@ export const TOOLS = [
     short: 'Remove a password you know.',
     description: 'Remove the password from a PDF you are allowed to open.',
     endpoint: 'unlock.php', engine: 'ghostscript', mode: 'process', output: 'PDF',
-    inputs: pdf1(), options: 'unlock', defaults: { password: '' },
+    inputs: pdf1().map((slot) => ({
+      ...slot,
+      // Checked when the file is chosen, before it is added (UploadZone).
+      screen: async (file) => {
+        const { getPdfInfo } = await import('../services/pdf');
+        return unlockPdfNotEncryptedProblem(await getPdfInfo(file));
+      },
+    })),
+    options: 'unlock', defaults: { password: '' },
     action: 'Unlock PDF', processing: 'Unlocking your PDF',
-    validate: ({ files, options }) => {
+    // Checked again before running (covers Replace and restored files); the server checks again.
+    validate: ({ files, options, info }) => {
       if ((files.file || []).length !== 1) return 'Please select exactly 1 PDF file to unlock.';
+      const notEncrypted = unlockPdfNotEncryptedProblem(info);
+      if (notEncrypted) return notEncrypted;
       if (!String(options.password || '').trim()) return 'Please enter the PDF password.';
       return null;
     },

@@ -5,7 +5,57 @@ require_once __DIR__ . '/auth_middleware.php';
 require_once __DIR__ . '/processing_helper.php';
 
 require_once __DIR__ . '/../config/bootstrap.php';
+require_once __DIR__ . '/../lib/pdf_password.php';
 setCorsHeaders();
+
+/** Temporary path of the single uploaded PDF; refuses a missing or repeated "file" upload. */
+function fh_unlock_uploaded_pdf(): string
+{
+    $file = $_FILES['file'] ?? null;
+    if (!is_array($file) || is_array($file['name'] ?? null) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        fh_api_error('upload_count', [], 400, 'Please upload one PDF file.');
+    }
+    return (string)$file['tmp_name'];
+}
+
+/** The PDF's encryption fields; refuses a damaged PDF and one that is not encrypted. */
+function fh_unlock_read_encryption(string $path): array
+{
+    try {
+        $encryption = FhPdfStructure::fromFile($path)->encryption();
+    } catch (FhPdfException $e) {
+        fh_api_error('pdf_damaged');
+    }
+    if ($encryption === null) {
+        fh_api_error('pdf_not_encrypted');
+    }
+    return $encryption;
+}
+
+/** Refuses a password the server cannot pass to Ghostscript (blank, too long, unsupported characters). */
+function fh_unlock_assert_password_usable(string $password): void
+{
+    $problem = fh_pdf_password_error($password, false);
+    if ($problem !== null) {
+        fh_api_error(fh_error_code_for_message($problem)[0], [], 400, $problem);
+    }
+}
+
+/**
+ * Refuses a wrong password and protection a password cannot remove. Returns whether the
+ * password was confirmed: a later Ghostscript failure is then not a password problem.
+ */
+function fh_unlock_assert_password_opens(array $encryption, string $password): bool
+{
+    $result = fh_pdf_password_check($encryption, $password);
+    if ($result === FH_PDF_PASSWORD_UNSUPPORTED) {
+        fh_api_error('pdf_encryption_unsupported');
+    }
+    if ($result === FH_PDF_PASSWORD_WRONG) {
+        fh_api_error('password_wrong');
+    }
+    return $result === FH_PDF_PASSWORD_OK;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -33,6 +83,13 @@ if (!fh_ghostscript_available()) {
     fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
 }
 
+// Everything that can be refused is refused here, before a job exists.
+$temporaryFile = fh_unlock_uploaded_pdf();
+$password = (string)($_POST['password'] ?? '');
+$encryption = fh_unlock_read_encryption($temporaryFile);
+fh_unlock_assert_password_usable($password);
+$passwordConfirmed = fh_unlock_assert_password_opens($encryption, $password);
+
 
 $jobId = null;
 try {
@@ -48,38 +105,6 @@ try {
 $outputPath = null;
 
 try {
-    if (!isset($_FILES['file'])) {
-        throw new RuntimeException('Please upload one PDF file.');
-    }
-
-    if ($_FILES['file']['error'] !== UPLOAD_ERR_OK) {
-        throw new RuntimeException('The uploaded PDF could not be processed.');
-    }
-
-    $temporaryFile = $_FILES['file']['tmp_name'];
-    $originalName = $_FILES['file']['name'] ?? 'document.pdf';
-
-    if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'pdf') {
-        throw new RuntimeException('Only PDF files are supported.');
-    }
-
-    if (!is_uploaded_file($temporaryFile)) {
-        throw new RuntimeException('Invalid uploaded file.');
-    }
-
-    $password = (string)($_POST['password'] ?? '');
-
-    $passwordError = fh_pdf_password_error($password, false);
-    if ($passwordError !== null) {
-        throw new FhUserError($passwordError);
-    }
-
-    $ghostscript = fh_ghostscript_path();
-
-    if (!file_exists($ghostscript)) {
-        throw new RuntimeException('Ghostscript was not found.');
-    }
-
     $uploadsDirectory = fh_storage_dir('files');
 
     if (!is_dir($uploadsDirectory) && !mkdir($uploadsDirectory, 0775, true)) {
@@ -94,23 +119,23 @@ try {
 
     $outputPath = $uploadsDirectory . '/' . $outputName;
 
+    // A confirmed password cannot be the cause of a failure from here on.
+    $failureMessage = $passwordConfirmed
+        ? fh_error_message('unlock_failed')
+        : 'Unable to unlock the PDF with the supplied password.';
+
     // The password goes through a private argument file, never the command line.
     fh_ghostscript_run([
         '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4', '-dNOPAUSE', '-dBATCH',
         '-sOutputFile=' . $outputPath, $temporaryFile,
-    ], 'Unable to unlock the PDF with the supplied password.', [
+    ], $failureMessage, [
         'secret_args' => ['-sPDFPassword=' . $password],
         'outputs' => [$outputPath],
     ]);
-    $returnCode = 0;
 
-    if ($returnCode !== 0 || !file_exists($outputPath)) {
-        throw new RuntimeException(
-            'Unable to unlock the PDF with the supplied password.'
-        );
+    if (!file_exists($outputPath)) {
+        throw new RuntimeException($failureMessage);
     }
-    
-    $pdfOriginalName = preg_replace('/\.pdf$/i', '_unlocked.pdf', $originalName);
 
     try {
         $fileId = registerProcessedFile(
