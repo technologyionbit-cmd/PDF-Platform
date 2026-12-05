@@ -15,8 +15,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+/**
+ * Refuse a password-protected PDF before a job is created or the image is processed. The shared
+ * upload validation accepts encrypted PDFs (the Unlock tool needs them), but their pages cannot
+ * be imported here. A missing or multiple pdf_file is left to the checks further down.
+ */
+function fh_image_to_pdf_reject_encrypted_pdf(array $upload): void
+{
+    if (is_array($upload['tmp_name'] ?? null) || (int)($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        return;
+    }
+    try {
+        $summary = FhPdfStructure::inspectFile((string)$upload['tmp_name']);
+    } catch (FhPdfException $e) {
+        fh_api_error('pdf_damaged');
+        return;
+    }
+    if ($summary['encrypted']) {
+        fh_api_error('pdf_encrypted');
+    }
+}
+
 $user = requireUser($pdo);
 fh_validate_uploads(['file' => 'pdf', 'pdf_file' => 'pdf', 'image_file' => 'image']);
+fh_image_to_pdf_reject_encrypted_pdf($_FILES['pdf_file'] ?? []);
 
 
 $jobId = null;

@@ -51,6 +51,14 @@ function pdfToExcelFileProblem(file, info) {
   return null;
 }
 
+/**
+ * Add Image to PDF: a password-protected PDF (user or owner password) cannot have its pages
+ * imported. `info` is getPdfInfo()'s result ({} while unknown); the message matches the backend's.
+ */
+function addImagePdfPasswordProblem(info) {
+  return info.encrypted || info.ownerPasswordProtected ? 'This PDF is password-protected. Please unlock it first.' : null;
+}
+
 export const TOOLS = [
   // ---------------------------------------------------------------- Organize
   {
@@ -387,11 +395,22 @@ export const TOOLS = [
     description: 'Add a JPG or PNG image to the end of a PDF as a new A4 page.',
     endpoint: 'image_to_pdf.php', engine: 'standard', mode: 'process', output: 'PDF',
     inputs: [
-      { id: 'pdf', field: 'pdf_file', kind: 'pdf', multiple: false, min: 1, label: 'PDF file' },
+      {
+        id: 'pdf', field: 'pdf_file', kind: 'pdf', multiple: false, min: 1, label: 'PDF file',
+        // Checked when the file is chosen, before it is added (UploadZone).
+        screen: async (file) => {
+          const { getPdfInfo } = await import('../services/pdf');
+          return addImagePdfPasswordProblem(await getPdfInfo(file));
+        },
+      },
       { id: 'image', field: 'image_file', kind: 'image', multiple: false, min: 1, label: 'Image' },
     ],
     options: null, action: 'Add image', processing: 'Adding your image',
-    validate: ({ files }) => ((files.pdf || []).length !== 1 || (files.image || []).length !== 1 ? 'Please select exactly 1 PDF and 1 JPG, JPEG, or PNG image.' : null),
+    // Checked again before processing (covers Replace and restored files); the server checks again.
+    validate: ({ files, info }) => {
+      if ((files.pdf || []).length !== 1 || (files.image || []).length !== 1) return 'Please select exactly 1 PDF and 1 JPG, JPEG, or PNG image.';
+      return addImagePdfPasswordProblem(info);
+    },
     keywords: 'picture photo insert append',
   },
   {
