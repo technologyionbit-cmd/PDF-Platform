@@ -72,9 +72,11 @@ export default function ResultPanel({ tool, result, inputSize, onAgain, onEditSe
       <div className="result-file">
         <span className="result-file-type">{file ? fileTypeLabel(file.type, file.filename) : state === 'loading' ? <Spinner size={18} /> : <Icon name="file" size={22} />}</span>
         <span className="result-file-text">
-          <span className="result-file-name" dir="auto">{file ? file.filename : state === 'loading' ? t('result.preparing') : toolText(t, tool, 'output')}</span>
+          {/* <bdi> isolates Latin names, types and sizes inside RTL text without changing the line's
+              alignment (dir="auto" on the line made a Latin name align left in Arabic). */}
+          <span className="result-file-name">{file ? <bdi>{file.filename}</bdi> : state === 'loading' ? t('result.preparing') : toolText(t, tool, 'output')}</span>
           <span className="result-file-meta">
-            {file ? `${fileTypeLabel(file.type, file.filename)} · ${formatFileSize(file.size)}` : state === 'loading' ? t('result.checking') : t('result.noDetails')}
+            {file ? <><bdi>{fileTypeLabel(file.type, file.filename)}</bdi> · <bdi>{formatFileSize(file.size)}</bdi></> : state === 'loading' ? t('result.checking') : t('result.noDetails')}
           </span>
         </span>
         <button type="button" className="btn btn-primary btn-lg result-download" onClick={download} disabled={busy || state === 'loading'}>

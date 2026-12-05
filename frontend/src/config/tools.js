@@ -70,6 +70,14 @@ function unlockPdfNotEncryptedProblem(info) {
     : null;
 }
 
+/**
+ * PDF to Grayscale: a password-protected PDF (user or owner password) is not converted.
+ * `info` is getPdfInfo()'s result ({} while unknown); the message matches the backend's.
+ */
+function grayscalePdfPasswordProblem(info) {
+  return info.encrypted || info.ownerPasswordProtected ? 'This PDF is password-protected. Please unlock it first.' : null;
+}
+
 export const TOOLS = [
   // ---------------------------------------------------------------- Organize
   {
@@ -214,8 +222,20 @@ export const TOOLS = [
     short: 'Turn colour pages into grayscale.',
     description: 'Convert every colour page into grayscale, ready for black-and-white printing.',
     endpoint: 'pdf_to_grayscale.php', engine: 'ghostscript', mode: 'process', output: 'PDF',
-    inputs: pdf1(), options: null, action: 'Convert to grayscale', processing: 'Converting to grayscale',
-    validate: requireOnePdf('Please select exactly 1 PDF file.'),
+    inputs: pdf1().map((slot) => ({
+      ...slot,
+      // Checked when the file is chosen, before it is added (UploadZone).
+      screen: async (file) => {
+        const { getPdfInfo } = await import('../services/pdf');
+        return grayscalePdfPasswordProblem(await getPdfInfo(file));
+      },
+    })),
+    options: null, action: 'Convert to grayscale', processing: 'Converting to grayscale',
+    // Checked again before converting (covers Replace and restored files); the server checks again.
+    validate: ({ files, info }) => {
+      if ((files.file || []).length !== 1) return 'Please select exactly 1 PDF file.';
+      return grayscalePdfPasswordProblem(info);
+    },
     keywords: 'black white monochrome print',
   },
 

@@ -15,8 +15,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+/**
+ * Refuse a password-protected (encrypted) PDF before a job is created. The shared upload
+ * validation accepts encrypted PDFs (the Unlock tool needs them); this tool must not convert
+ * them. A missing or repeated "file" upload is left to the checks further down.
+ */
+function fh_grayscale_reject_encrypted_pdf(array $upload): void
+{
+    if (is_array($upload['tmp_name'] ?? null) || (int)($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        return;
+    }
+    try {
+        $summary = FhPdfStructure::inspectFile((string)$upload['tmp_name']);
+    } catch (FhPdfException $e) {
+        fh_api_error('pdf_damaged');
+        return;
+    }
+    if ($summary['encrypted']) {
+        fh_api_error('pdf_encrypted');
+    }
+}
+
 $user = requireUser($pdo);
 fh_validate_uploads(['file' => 'pdf']);
+fh_grayscale_reject_encrypted_pdf($_FILES['file'] ?? []);
 // Refuse before a job is created when the engine is missing (no failed job, no notification).
 if (!fh_ghostscript_available()) {
     fh_api_error('engine_unavailable', ['engine' => 'ghostscript']);
